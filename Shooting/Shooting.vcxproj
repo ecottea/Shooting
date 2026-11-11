@@ -171,6 +171,14 @@
   <ItemGroup>
     <ClCompile Include="effectRand.cpp" />
     <ClCompile Include="enemy.cpp" />
+    <ClCompile Include="enemyPat_DeepSeek182.cpp" />
+    <ClCompile Include="enemyPat_ChatGPT182.cpp" />
+    <ClCompile Include="enemyPat_Gemini182.cpp" />
+    <ClCompile Include="enemyPat_Grok182.cpp" />
+    <ClCompile Include="enemyPat_Claude182.cpp" />
+    <ClCompile Include="enemyPat_Qwen182.cpp" />
+    <ClCompile Include="enemyPat_MetaAI182.cpp" />
+    <ClCompile Include="enemyPat_Zai182.cpp" />
     <ClCompile Include="enemyPat_DeepSeek181.cpp" />
     <ClCompile Include="enemyPat_ChatGPT181.cpp" />
     <ClCompile Include="enemyPat_Gemini181.cpp" />
