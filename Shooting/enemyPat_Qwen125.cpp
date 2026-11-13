@@ -1,4 +1,9 @@
-﻿// 弾幕：南京玉すだれ・変幻の舞
+﻿#include "DxLib.h"
+#include "gv.h"
+#include "imgSoundLoad.h"
+#include <math.h>
+
+// 弾幕：南京玉すだれ・変幻の舞
 static void ShotNanKinTamaSudare(sEnemyShotSet* pEnemyShotSet)
 {
     sEnemyShot* pShot = pEnemyShotSet->pEnemyShotHead->next;

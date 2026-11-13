@@ -1,4 +1,9 @@
-﻿// enemyPat_tmp.cpp
+﻿#include "DxLib.h"
+#include "gv.h"
+#include "imgSoundLoad.h"
+#include <math.h>
+
+// enemyPat_tmp.cpp
 // 弾幕：QRコード「データ崩壊パターン」
 // フェーズ1: QRコード展開(静止弾で21x21のQRコードを形成)
 // フェーズ2: スキャンライン走査(通過した列の弾が自機狙いで発射)

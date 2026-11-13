@@ -1,4 +1,9 @@
-﻿#include <math.h>
+﻿#include "DxLib.h"
+#include "gv.h"
+#include "imgSoundLoad.h"
+#include <math.h>
+
+#include <math.h>
 
 // ============================================================
 // 高難易度版弾幕：トリプル・ターゲット・リング（輪投げモチーフ）

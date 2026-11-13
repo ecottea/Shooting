@@ -1,4 +1,9 @@
-﻿// enemyPat_FuuinKairou.cpp
+﻿#include "DxLib.h"
+#include "gv.h"
+#include "imgSoundLoad.h"
+#include <math.h>
+
+// enemyPat_FuuinKairou.cpp
 //
 // 「迷路を抜けるまでボスに攻撃できない」ステージ。
 //

@@ -1,4 +1,9 @@
-﻿// enemyPat_Tmp.cpp
+﻿#include "DxLib.h"
+#include "gv.h"
+#include "imgSoundLoad.h"
+#include <math.h>
+
+// enemyPat_Tmp.cpp
 // 弾幕「薔薇の輪舞(ロンド)」
 // バラ曲線 r = a·cos(kθ) をモチーフにした3段階弾幕
 //  第1段階(形成): 弾が中心から広がり、バラの花の輪郭を描く

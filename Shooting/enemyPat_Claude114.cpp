@@ -1,4 +1,9 @@
-﻿// enemyPat_YozoraCarpet.cpp
+﻿#include "DxLib.h"
+#include "gv.h"
+#include "imgSoundLoad.h"
+#include <math.h>
+
+// enemyPat_YozoraCarpet.cpp
 // 6ボス 天川星羅　流符「夜空のカーペット」
 //
 // ※ img_enemyShot*, sound_enemyShot_*, DxLib関数(GetRand/DX_PI/PlaySoundMem等)は

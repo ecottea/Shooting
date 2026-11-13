@@ -1,4 +1,9 @@
-﻿// enemyPat_KochSnowflake.cpp
+﻿#include "DxLib.h"
+#include "gv.h"
+#include "imgSoundLoad.h"
+#include <math.h>
+
+// enemyPat_KochSnowflake.cpp
 
 struct KochPoint {
     double x;
@@ -28,8 +33,8 @@ static void AddKochShot(sEnemyShotSet* pEnemyShotSet,
 
 static std::vector<KochPoint> MakeKochPolyline(int iteration, double radius)
 {
-    const double sin60 = std::sqrt(3.0) * 0.5;
-    const double cos30 = std::sqrt(3.0) * 0.5;
+    const double sin60 = sqrt(3.0) * 0.5;
+    const double cos30 = sqrt(3.0) * 0.5;
 
     // 上向きの正三角形。頂点は反時計回り。
     std::vector<KochPoint> polyline = {
@@ -100,7 +105,7 @@ static void ShotKochSnowflake(sEnemyShotSet* pEnemyShotSet)
         PlaySoundMem(sound_enemyCharge, DX_PLAYTYPE_BACK);
 
         // 第一段階：三角形を短レーザーで描く。
-        const double cos30 = std::sqrt(3.0) * 0.5;
+        const double cos30 = sqrt(3.0) * 0.5;
         const KochPoint vertex[3] = {
             { 0.0, -radius },
             { radius * cos30, radius * 0.5 },
@@ -112,7 +117,7 @@ static void ShotKochSnowflake(sEnemyShotSet* pEnemyShotSet)
             const KochPoint b = vertex[(side + 1) % 3];
             const double dx = (b.x - a.x) / 3.0;
             const double dy = (b.y - a.y) / 3.0;
-            const double sideMuki = std::atan2(dy, dx);
+            const double sideMuki = atan2(dy, dx);
 
             for (int part = 0; part < 3; ++part) {
                 const double mx = a.x + dx * (part + 0.5);
@@ -181,8 +186,8 @@ static void ShotKochSnowflake(sEnemyShotSet* pEnemyShotSet)
             const double dx = pEnemyShotSet->x - pShot->x;
             const double dy = pEnemyShotSet->y - pShot->y;
 
-            pShot->muki = std::atan2(dy, dx);
-            pShot->speed = 1.8 + std::sqrt(dx * dx + dy * dy) * 0.004;
+            pShot->muki = atan2(dy, dx);
+            pShot->speed = 1.8 + sqrt(dx * dx + dy * dy) * 0.004;
             pShot->kind = img_enemyShotDiamond[4];
             pShot->param_i[0] = 1;
 
@@ -193,8 +198,8 @@ static void ShotKochSnowflake(sEnemyShotSet* pEnemyShotSet)
     sEnemyShot* pShot = pEnemyShotSet->pEnemyShotHead->next;
     while (pShot != pEnemyShotSet->pEnemyShotHead) {
         if (pShot->param_i[0] == 1) {
-            pShot->x += pShot->speed * std::cos(pShot->muki);
-            pShot->y += pShot->speed * std::sin(pShot->muki);
+            pShot->x += pShot->speed * cos(pShot->muki);
+            pShot->y += pShot->speed * sin(pShot->muki);
         }
 
         pShot = pShot->next;
@@ -216,7 +221,7 @@ void EnemyPat_KochSnowflake_ChatGPT()
         enemy.x += 0.85 * (double)muki;
         if (count % 180 == 90) muki *= -1;
 
-        enemy.y = 152.0 + 18.0 * std::sin((double)count * 0.018);
+        enemy.y = 152.0 + 18.0 * sin((double)count * 0.018);
     }
 
     // 雪片が前のサイクルの形を崩し切ったあとに次の雪片を生成する。

@@ -1,4 +1,9 @@
-﻿// enemyPat_Tmp.cpp
+﻿#include "DxLib.h"
+#include "gv.h"
+#include "imgSoundLoad.h"
+#include <math.h>
+
+// enemyPat_Tmp.cpp
 // エアホッケー風弾幕「リバウンド・パック」
 // 大きな弾（パック）が画面内を跳ね返り、左右端に当たるたびに扇状・放射状の弾を撒く
 

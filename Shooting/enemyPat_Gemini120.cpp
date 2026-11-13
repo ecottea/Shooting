@@ -1,4 +1,9 @@
-﻿#include <cmath> // hypot, sin, cos, atan2
+﻿#include "DxLib.h"
+#include "gv.h"
+#include "imgSoundLoad.h"
+#include <math.h>
+
+#include <cmath> // hypot, sin, cos, atan2
 
 // ============================================================
 // ボス1の弾幕（感情的な赤・拡散弾）

@@ -1,4 +1,9 @@
-﻿// enemyPat_HakuriIssen.cpp
+﻿#include "DxLib.h"
+#include "gv.h"
+#include "imgSoundLoad.h"
+#include <math.h>
+
+// enemyPat_HakuriIssen.cpp
 //
 // 剥離一閃 -ブラジリアンワックス-
 // 専用素材なし。既存の小玉/中玉/鱗弾/菱形弾/銃弾のみを組み合わせて

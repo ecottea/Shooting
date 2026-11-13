@@ -1,4 +1,9 @@
-﻿// ============================================================
+﻿#include "DxLib.h"
+#include "gv.h"
+#include "imgSoundLoad.h"
+#include <math.h>
+
+// ============================================================
 //  陰蜂風オリジナル弾幕：『冥蜂輪廻葬』
 //  enemyPat_Tmp.cpp
 //  敵本体関数：void EnemyPat_Inbachi_DeepSeek()

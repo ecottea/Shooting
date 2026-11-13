@@ -1,4 +1,9 @@
-﻿// enemyPat_Tmp.cpp
+﻿#include "DxLib.h"
+#include "gv.h"
+#include "imgSoundLoad.h"
+#include <math.h>
+
+// enemyPat_Tmp.cpp
 // 弾幕「氷晶法陣」 ── コッホ雪片をモチーフにした弾幕
 //
 // <展開の流れ> (1サイクル = 660フレーム。弾幕セットは内部で無限ループする)

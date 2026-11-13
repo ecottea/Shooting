@@ -1,4 +1,9 @@
-﻿// enemyPat_QR.cpp
+﻿#include "DxLib.h"
+#include "gv.h"
+#include "imgSoundLoad.h"
+#include <math.h>
+
+// enemyPat_QR.cpp
 // QRコードをモチーフにした弾幕パターン
 
 #include "gv.h" // プロジェクトの構成に合わせてパスを調整してください

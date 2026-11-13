@@ -1,4 +1,9 @@
-﻿// 竹やぶ焼けた - TakeyabuYaketa
+﻿#include "DxLib.h"
+#include "gv.h"
+#include "imgSoundLoad.h"
+#include <math.h>
+
+// 竹やぶ焼けた - TakeyabuYaketa
 // 使用素材選定:
 // img_enemyShotLaser[2] 緑 : 竹本体。64x4の細長形状が竹に最適
 // img_enemyShotSmallBall[1] 黄 / [8] 橙 : 火の粉。小さく明るくパチパチ感を出せる

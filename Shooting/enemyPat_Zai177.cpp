@@ -39,8 +39,10 @@
 //    菱形弾・銃弾など長軸のある弾は muki を進行方向(=線分方向)に合わせる
 // ============================================================================
 
+#include "DxLib.h"
 #include "gv.h"
-#include <cmath>
+#include "imgSoundLoad.h"
+#include <math.h>
 
 #ifndef DX_PI
 #define DX_PI 3.14159265358979

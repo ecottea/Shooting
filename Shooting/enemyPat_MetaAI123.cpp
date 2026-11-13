@@ -1,4 +1,9 @@
-﻿// enemyPat_Tmp.cpp - エアホッケーモチーフ弾幕
+﻿#include "DxLib.h"
+#include "gv.h"
+#include "imgSoundLoad.h"
+#include <math.h>
+
+// enemyPat_Tmp.cpp - エアホッケーモチーフ弾幕
 // 使用素材一覧（enemyPat_sampleForAI.cppで確認できるものから抜粋）
 // 弾形状: 小玉(2.5x2.5), 中玉(7.0x7.0), 大玉(20.0x20.0), 銃弾(5.0x2.0), 鱗弾, 菱形弾, 中楕円弾, 短レーザー(64.0x4.0)
 // 弾色: 0:赤, 1:黄, 2:緑, 3:シアン, 4:青, 5:マゼンタ, 6:白, 7:黒, 8:橙

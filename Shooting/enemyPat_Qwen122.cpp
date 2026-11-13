@@ -1,4 +1,9 @@
-﻿// 弾幕：ゴルトンボード（ガルトンの審判）
+﻿#include "DxLib.h"
+#include "gv.h"
+#include "imgSoundLoad.h"
+#include <math.h>
+
+// 弾幕：ゴルトンボード（ガルトンの審判）
 static void ShotGaltonBoard(sEnemyShotSet* pEnemyShotSet)
 {
     if (pEnemyShotSet->count == 0) {

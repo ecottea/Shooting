@@ -1,4 +1,9 @@
-﻿// enemyPat_Tmp.cpp
+﻿#include "DxLib.h"
+#include "gv.h"
+#include "imgSoundLoad.h"
+#include <math.h>
+
+// enemyPat_Tmp.cpp
 // 弾幕コンセプト：【雨下雷撃（うからいげき）】
 
 #include <cmath>

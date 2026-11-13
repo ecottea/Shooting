@@ -1,4 +1,9 @@
-﻿
+﻿#include "DxLib.h"
+#include "gv.h"
+#include "imgSoundLoad.h"
+#include <math.h>
+
+
 // 線香花火弾幕パターン
 // 使用素材: 小玉・中玉（色は主に橙=8, 黄=1）
 // 効果音: sound_enemyShot_medium / sound_enemyCharge

@@ -1,4 +1,9 @@
-﻿// enemyPat_CloudChamber.cpp
+﻿#include "DxLib.h"
+#include "gv.h"
+#include "imgSoundLoad.h"
+#include <math.h>
+
+// enemyPat_CloudChamber.cpp
 
 // ======================================================================
 // 弾幕：環境演出（過飽和蒸気）

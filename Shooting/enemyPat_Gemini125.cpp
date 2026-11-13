@@ -1,4 +1,9 @@
-﻿// 弾幕：ア、チョイと伸ばせば（変形ジャバラ弾幕）
+﻿#include "DxLib.h"
+#include "gv.h"
+#include "imgSoundLoad.h"
+#include <math.h>
+
+// 弾幕：ア、チョイと伸ばせば（変形ジャバラ弾幕）
 static void ShotSudare(sEnemyShotSet* pEnemyShotSet)
 {
     int t = pEnemyShotSet->count;

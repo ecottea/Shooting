@@ -1,4 +1,9 @@
-﻿// EnemyPat_miComet_Gemini.cpp
+﻿#include "DxLib.h"
+#include "gv.h"
+#include "imgSoundLoad.h"
+#include <math.h>
+
+// EnemyPat_miComet_Gemini.cpp
 
 #include <cmath>
 

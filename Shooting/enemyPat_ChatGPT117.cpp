@@ -1,4 +1,9 @@
-﻿// 弾幕：風船爆裂祭
+﻿#include "DxLib.h"
+#include "gv.h"
+#include "imgSoundLoad.h"
+#include <math.h>
+
+// 弾幕：風船爆裂祭
 // 風船に自機ショットが当たると、その場で破裂して大量の弾をばら撒く。
 
 static void ShotBalloon(sEnemyShotSet* pEnemyShotSet)

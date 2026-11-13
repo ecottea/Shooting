@@ -1,4 +1,9 @@
-﻿// enemyPat_Tmp.cpp
+﻿#include "DxLib.h"
+#include "gv.h"
+#include "imgSoundLoad.h"
+#include <math.h>
+
+// enemyPat_Tmp.cpp
 // 「くるくるくるりん」モチーフ：回転する迷宮の螺旋
 
 // 弾幕：回転する迷宮の螺旋

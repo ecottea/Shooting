@@ -1,4 +1,9 @@
-﻿// EnemyPat_ThunderInRain_MetaAI.cpp - 雨下のかみなり「蓄雷積雨」
+﻿#include "DxLib.h"
+#include "gv.h"
+#include "imgSoundLoad.h"
+#include <math.h>
+
+// EnemyPat_ThunderInRain_MetaAI.cpp - 雨下のかみなり「蓄雷積雨」
 // gv.h / DxLib.h 環境用
 
 //--------------------------------------------------

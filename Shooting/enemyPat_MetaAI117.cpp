@@ -1,4 +1,9 @@
-﻿
+﻿#include "DxLib.h"
+#include "gv.h"
+#include "imgSoundLoad.h"
+#include <math.h>
+
+
 // 前方宣言
 static void ShotBalloonFragment(sEnemyShotSet* pEnemyShotSet);
 static void ShotBalloon(sEnemyShotSet* pEnemyShotSet);

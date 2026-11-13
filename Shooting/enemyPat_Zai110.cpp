@@ -1,4 +1,9 @@
-﻿// enemyPat_tmp.cpp
+﻿#include "DxLib.h"
+#include "gv.h"
+#include "imgSoundLoad.h"
+#include <math.h>
+
+// enemyPat_tmp.cpp
 // 弾幕「投環・千環繚乱（せんかんりょうらん）」: 輪投げモチーフ
 //
 // 使用素材:

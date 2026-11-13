@@ -1,4 +1,9 @@
-﻿// ============================================================
+﻿#include "DxLib.h"
+#include "gv.h"
+#include "imgSoundLoad.h"
+#include <math.h>
+
+// ============================================================
 //  万華鏡弾幕『六華反射鏡』
 //  敵本体パターン: EnemyPat_Kaleidoscope_DeepSeek
 //

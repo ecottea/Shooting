@@ -1,4 +1,9 @@
-﻿// enemyPat_SanpeihouShoumei.cpp
+﻿#include "DxLib.h"
+#include "gv.h"
+#include "imgSoundLoad.h"
+#include <math.h>
+
+// enemyPat_SanpeihouShoumei.cpp
 //
 // 三平方証明陣：三平方の定理の「正方形の組み替え証明」をモチーフにした弾幕。
 // a=72, b=96, c=120 の 3:4:5 直角三角形を4体使用する。

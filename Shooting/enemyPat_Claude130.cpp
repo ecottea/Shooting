@@ -1,4 +1,9 @@
-﻿// enemyPat_RekiseiTekika.cpp
+﻿#include "DxLib.h"
+#include "gv.h"
+#include "imgSoundLoad.h"
+#include <math.h>
+
+// enemyPat_RekiseiTekika.cpp
 // 瀝青滴下（ピッチドロップ実験）モチーフの無限ループ4フェーズパターン
 //
 // フェーズ構成:

@@ -1,4 +1,9 @@
-﻿// EnemyPat_Suikawari_DeepSeek.cpp
+﻿#include "DxLib.h"
+#include "gv.h"
+#include "imgSoundLoad.h"
+#include <math.h>
+
+// EnemyPat_Suikawari_DeepSeek.cpp
 // スイカ割りをモチーフにした弾幕パターン
 // 敵本体関数: void EnemyPat_Suikawari_DeepSeek()
 

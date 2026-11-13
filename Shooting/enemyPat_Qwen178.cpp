@@ -1,4 +1,9 @@
-﻿// 弾幕：六花の鏡界（万華鏡モチーフ）
+﻿#include "DxLib.h"
+#include "gv.h"
+#include "imgSoundLoad.h"
+#include <math.h>
+
+// 弾幕：六花の鏡界（万華鏡モチーフ）
 static void ShotKaleidoscope(sEnemyShotSet* pEnemyShotSet)
 {
     // 5フレームごとに新しい弾のリングを生成し、連続した模様の流れを作る

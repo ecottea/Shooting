@@ -1,4 +1,9 @@
-﻿// enemyPat_Tmp.cpp
+﻿#include "DxLib.h"
+#include "gv.h"
+#include "imgSoundLoad.h"
+#include <math.h>
+
+// enemyPat_Tmp.cpp
 // 弾幕：ウィルソン霧箱の飛跡（Cloud Chamber Tracks）
 // 既存弾のみで「粒子本体 + 白い飛跡」を表現
 

@@ -16,6 +16,9 @@
 
 #include "DxLib.h"
 #include "gv.h"
+#include "imgSoundLoad.h"
+#include <math.h>
+
 #include <cmath>
 
 // enemyPat_sampleForAI.cpp と同じ素材・効果音を使用する。

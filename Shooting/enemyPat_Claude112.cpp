@@ -1,4 +1,9 @@
-﻿// enemyPat_qrScan.cpp
+﻿#include "DxLib.h"
+#include "gv.h"
+#include "imgSoundLoad.h"
+#include <math.h>
+
+// enemyPat_qrScan.cpp
 // 「符号走査陣」 - QRコードモチーフの弾幕パターン
 //
 // フェーズ構成:

@@ -1,4 +1,9 @@
-﻿// enemyPat_InbachiBanshogurenjin.cpp
+﻿#include "DxLib.h"
+#include "gv.h"
+#include "imgSoundLoad.h"
+#include <math.h>
+
+// enemyPat_InbachiBanshogurenjin.cpp
 // 隠しボス「陰蜂」風パターン：万象紅蓮陣（ばんしょうぐれんじん）
 //
 // フェーズ1：回転花弁弾幕（カール弾で花弁を形成、往復スライドしつつ交互回転）

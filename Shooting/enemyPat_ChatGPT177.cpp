@@ -7,8 +7,11 @@
 // 色：赤（短辺1）、青（短辺2）、黄（斜辺）、白（三角形・直角マーク）
 // ============================================================
 
-#include "gv.h"
 #include "DxLib.h"
+#include "gv.h"
+#include "imgSoundLoad.h"
+#include <math.h>
+
 #include <cmath>
 
 namespace {

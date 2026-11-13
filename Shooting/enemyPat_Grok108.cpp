@@ -1,4 +1,9 @@
-﻿// enemyPat_Tmp.cpp
+﻿#include "DxLib.h"
+#include "gv.h"
+#include "imgSoundLoad.h"
+#include <math.h>
+
+// enemyPat_Tmp.cpp
 // 速度0の敵弾でステージ全体を覆う格子状の迷路を作り、
 // 自機が迷路を抜けないとボスに攻撃できないステージ。
 // 自機初期位置: 左上、敵機位置: 右下で固定。

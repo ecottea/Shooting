@@ -1,4 +1,9 @@
-﻿// EnemyPat_Phalanx_MetaAI.cpp
+﻿#include "DxLib.h"
+#include "gv.h"
+#include "imgSoundLoad.h"
+#include <math.h>
+
+// EnemyPat_Phalanx_MetaAI.cpp
 // モチーフ：ファランクス「方陣 ファランクス・ウォール」
 // 素材選定：
 //  盾 = 中楕円弾(10.5x7.0) 青 ... 横幅があり盾に見える、判定も大きめで壁になる

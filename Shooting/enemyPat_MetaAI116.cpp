@@ -1,4 +1,9 @@
-﻿// enemyPat_Tmp.cpp - Wilson霧箱モチーフ
+﻿#include "DxLib.h"
+#include "gv.h"
+#include "imgSoundLoad.h"
+#include <math.h>
+
+// enemyPat_Tmp.cpp - Wilson霧箱モチーフ
 #include "DxLib.h"
 #include "gv.h"
 #include <math.h>

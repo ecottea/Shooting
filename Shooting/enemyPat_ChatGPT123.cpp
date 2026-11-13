@@ -1,4 +1,9 @@
-﻿// enemyPat_airHockey.cpp
+﻿#include "DxLib.h"
+#include "gv.h"
+#include "imgSoundLoad.h"
+#include <math.h>
+
+// enemyPat_airHockey.cpp
 
 // エアホッケー弾幕
 // ・白い中楕円弾を「パック」として扱い、左右と上端で反射

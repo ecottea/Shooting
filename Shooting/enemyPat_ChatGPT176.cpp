@@ -1,5 +1,9 @@
 ﻿#include "DxLib.h"
 #include "gv.h"
+#include "imgSoundLoad.h"
+#include <math.h>
+
+
 #include <cmath>
 
 // enemyPat_sampleForAI.cpp に記載されている素材を使用する。

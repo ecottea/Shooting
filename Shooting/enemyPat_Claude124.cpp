@@ -1,4 +1,9 @@
-﻿// enemyPat_kochSnowflake.cpp
+﻿#include "DxLib.h"
+#include "gv.h"
+#include "imgSoundLoad.h"
+#include <math.h>
+
+// enemyPat_kochSnowflake.cpp
 //
 // 弾幕：コッホ雪片(自己相似分裂弾)
 //

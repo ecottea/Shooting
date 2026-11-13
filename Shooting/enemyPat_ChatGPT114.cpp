@@ -1,4 +1,9 @@
-﻿// enemyPat_Tmp.cpp
+﻿#include "DxLib.h"
+#include "gv.h"
+#include "imgSoundLoad.h"
+#include <math.h>
+
+// enemyPat_Tmp.cpp
 
 // 「流符『夜空のカーペット』」
 // 星の弾を画面いっぱいに敷き詰め、波打つ通路を作りながら降下させる。

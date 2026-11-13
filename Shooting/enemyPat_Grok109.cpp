@@ -1,4 +1,9 @@
-﻿// enemyPat_Tmp.cpp
+﻿#include "DxLib.h"
+#include "gv.h"
+#include "imgSoundLoad.h"
+#include <math.h>
+
+// enemyPat_Tmp.cpp
 // バラ曲線（ローズ曲線）をモチーフにした弾幕「開花ローズ」
 
 // 弾幕パターン：開花ローズ（Blooming Rose）

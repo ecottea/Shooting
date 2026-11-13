@@ -1,4 +1,9 @@
-﻿// enemyPat_sampleForAI.cpp (の一部として追加/置換してください)
+﻿#include "DxLib.h"
+#include "gv.h"
+#include "imgSoundLoad.h"
+#include <math.h>
+
+// enemyPat_sampleForAI.cpp (の一部として追加/置換してください)
 
 #include <cmath> // fmod 使用のため
 

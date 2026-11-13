@@ -1,4 +1,9 @@
-﻿// enemyPat_suika.cpp
+﻿#include "DxLib.h"
+#include "gv.h"
+#include "imgSoundLoad.h"
+#include <math.h>
+
+// enemyPat_suika.cpp
 // 弾幕：西瓜割り・真夏の一太刀
 // enemyPat_sampleForAI.cpp の既存素材のみを使用。
 // 入口は void EnemyPat_Suikawari_ChatGPT()。

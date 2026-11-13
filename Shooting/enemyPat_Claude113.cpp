@@ -1,4 +1,9 @@
-﻿// enemyPat_SakuraComet.cpp
+﻿#include "DxLib.h"
+#include "gv.h"
+#include "imgSoundLoad.h"
+#include <math.h>
+
+// enemyPat_SakuraComet.cpp
 // D:/workspace/Visual_Cpp/Shooting/Shooting/enemyPat_SakuraComet.cpp
 //
 // ボス1（enemy.x, enemy.y）：桜モチーフ／マゼンタ弾

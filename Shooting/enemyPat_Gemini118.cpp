@@ -1,4 +1,9 @@
-﻿// 弾幕：回文「竹やぶ焼けた」
+﻿#include "DxLib.h"
+#include "gv.h"
+#include "imgSoundLoad.h"
+#include <math.h>
+
+// 弾幕：回文「竹やぶ焼けた」
 static void ShotTakeyabuYAKETA(sEnemyShotSet* pEnemyShotSet)
 {
     // ----------------------------------------------------

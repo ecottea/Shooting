@@ -1,4 +1,9 @@
-﻿// EnemyPat_KochSnowflake_MetaAI.cpp - Koch雪片弾幕「フラクタル・ブリザード」
+﻿#include "DxLib.h"
+#include "gv.h"
+#include "imgSoundLoad.h"
+#include <math.h>
+
+// EnemyPat_KochSnowflake_MetaAI.cpp - Koch雪片弾幕「フラクタル・ブリザード」
 // 使用素材: 小玉(シアン), 中玉(白)
 
 #include <functional>

@@ -1,4 +1,9 @@
-﻿// enemyPat_airHockey.cpp
+﻿#include "DxLib.h"
+#include "gv.h"
+#include "imgSoundLoad.h"
+#include <math.h>
+
+// enemyPat_airHockey.cpp
 //
 // 「センターライン・ホッケー」— エアホッケーをモチーフにした弾幕
 // 専用素材は使わず、既存の弾種の組み合わせだけで卓・パック・マレット・ゴールを表現する。

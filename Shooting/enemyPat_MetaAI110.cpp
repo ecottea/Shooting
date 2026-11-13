@@ -1,4 +1,9 @@
-﻿// enemyPat_Tmp.cpp : 輪投げモチーフ弾幕「スリーピン・トス」
+﻿#include "DxLib.h"
+#include "gv.h"
+#include "imgSoundLoad.h"
+#include <math.h>
+
+// enemyPat_Tmp.cpp : 輪投げモチーフ弾幕「スリーピン・トス」
 // ゲーム画面 480x480 前提
 
 #include "DxLib.h"

@@ -1,4 +1,9 @@
-﻿// enemyPat_nn.cpp
+﻿#include "DxLib.h"
+#include "gv.h"
+#include "imgSoundLoad.h"
+#include <math.h>
+
+// enemyPat_nn.cpp
 #include <cmath>
 #include "gv.h"
 

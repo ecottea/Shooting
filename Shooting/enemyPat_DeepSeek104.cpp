@@ -1,4 +1,9 @@
-﻿// enemyPat_tmp.cpp
+﻿#include "DxLib.h"
+#include "gv.h"
+#include "imgSoundLoad.h"
+#include <math.h>
+
+// enemyPat_tmp.cpp
 // ブラジリアンワックスをモチーフにした弾幕パターン
 
 // 色インデックス定数

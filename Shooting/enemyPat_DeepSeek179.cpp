@@ -1,4 +1,9 @@
-﻿// enemyPat_nue_snake_show.cpp
+﻿#include "DxLib.h"
+#include "gv.h"
+#include "imgSoundLoad.h"
+#include <math.h>
+
+// enemyPat_nue_snake_show.cpp
 // 鵺符「鵺的スネークショー」実装
 // enemyPat_sampleForAI.cpp の素材（img_enemyShotLaser 等）を利用
 

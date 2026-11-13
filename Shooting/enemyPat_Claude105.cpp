@@ -1,4 +1,9 @@
-﻿// enemyPat_TatakiwariRanbu.cpp
+﻿#include "DxLib.h"
+#include "gv.h"
+#include "imgSoundLoad.h"
+#include <math.h>
+
+// enemyPat_TatakiwariRanbu.cpp
 // 「叩き割り乱舞」 スイカ割りをモチーフにした4フェーズパターン
 // 専用素材がないため、既存の大玉/小玉/短レーザーの組み合わせで
 // スイカ本体（皮・果肉・種）とバットの目隠しスイングを表現する。

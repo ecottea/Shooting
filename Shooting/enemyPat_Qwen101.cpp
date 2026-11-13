@@ -1,4 +1,9 @@
-﻿// enemyPat_sampleForAI.cpp
+﻿#include "DxLib.h"
+#include "gv.h"
+#include "imgSoundLoad.h"
+#include <math.h>
+
+// enemyPat_sampleForAI.cpp
 
 // ============================================================
 // ファランクス弾幕用：ヘルパー関数（弾セット生成）

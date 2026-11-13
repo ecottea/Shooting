@@ -1,4 +1,9 @@
-﻿// enemyPat_Tmp.cpp
+﻿#include "DxLib.h"
+#include "gv.h"
+#include "imgSoundLoad.h"
+#include <math.h>
+
+// enemyPat_Tmp.cpp
 // スペルカード：「雨述符 『雷鳴恵みの豪雨』」
 // 雨下(小玉 青/白のS字落下) ＋ かみなり(中玉の縦列予兆 → 時差落雷 → 放射飛散)
 //

@@ -1,4 +1,9 @@
-﻿// enemyPat_roseKaleidoscope.cpp
+﻿#include "DxLib.h"
+#include "gv.h"
+#include "imgSoundLoad.h"
+#include <math.h>
+
+// enemyPat_roseKaleidoscope.cpp
 // バラ曲線モチーフ弾幕「万華鏡薔薇」
 //
 // r(θ,t) = a(t) * cos(k(t)*θ) を土台に、花弁数k(3〜7を往復)と

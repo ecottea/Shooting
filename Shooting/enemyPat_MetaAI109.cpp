@@ -1,4 +1,9 @@
-﻿// enemyPat_tmp.cpp
+﻿#include "DxLib.h"
+#include "gv.h"
+#include "imgSoundLoad.h"
+#include <math.h>
+
+// enemyPat_tmp.cpp
 // バラ曲線弾幕 - Rosa Pentafilla
 
 // バラ曲線弾幕本体

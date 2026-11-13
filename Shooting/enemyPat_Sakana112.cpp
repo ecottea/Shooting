@@ -1,4 +1,9 @@
-﻿// enemyPat_QRCode.cpp
+﻿#include "DxLib.h"
+#include "gv.h"
+#include "imgSoundLoad.h"
+#include <math.h>
+
+// enemyPat_QRCode.cpp
 //
 // 弾幕：QRコード「デコード・マトリクス」
 //   静止した敵弾でQRコードを"印刷"し、スキャンライン通過後に一斉解放する。

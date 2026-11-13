@@ -1,4 +1,9 @@
-﻿// enemyPat_KochSnowflake.cpp
+﻿#include "DxLib.h"
+#include "gv.h"
+#include "imgSoundLoad.h"
+#include <math.h>
+
+// enemyPat_KochSnowflake.cpp
 
 // 2次元座標用構造体
 struct Point2D {

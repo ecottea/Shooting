@@ -1,4 +1,9 @@
-﻿// 鵺符「鵺的スネークショー」再現
+﻿#include "DxLib.h"
+#include "gv.h"
+#include "imgSoundLoad.h"
+#include <math.h>
+
+// 鵺符「鵺的スネークショー」再現
 // 通常弾を複数並べてへにょりレーザー（蛇状曲線）を表現
 
 // へにょりスネークの1セットを生成・更新するパターン

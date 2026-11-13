@@ -37,8 +37,10 @@
 //   サイクルの終わりでまた上まで戻る(新しい線香花火に着火するイメージ)。
 // ============================================================
 
+#include "DxLib.h"
 #include "gv.h"
-#include <cmath>
+#include "imgSoundLoad.h"
+#include <math.h>
 
 // DX_PI が未定義の環境のための保険
 #ifndef DX_PI

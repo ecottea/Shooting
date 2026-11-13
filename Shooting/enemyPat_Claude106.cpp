@@ -1,4 +1,9 @@
-﻿// enemyPat_kyokuseiBouheki.cpp
+﻿#include "DxLib.h"
+#include "gv.h"
+#include "imgSoundLoad.h"
+#include <math.h>
+
+// enemyPat_kyokuseiBouheki.cpp
 //
 // 斑鳩のような弾幕：ボス1(赤, enemy.x/y)とボス2(青, enemy.x2/y2)が
 // それぞれ自機狙い中心の弾を撃ち続ける。

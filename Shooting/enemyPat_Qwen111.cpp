@@ -1,4 +1,9 @@
-﻿// enemyPat_Tmp.cpp
+﻿#include "DxLib.h"
+#include "gv.h"
+#include "imgSoundLoad.h"
+#include <math.h>
+
+// enemyPat_Tmp.cpp
 // ケントの花とリンゴの収穫 パターン
 
 static void ShotKentApple(sEnemyShotSet* pEnemyShotSet)

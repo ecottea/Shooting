@@ -1,4 +1,9 @@
-﻿// enemyPat_tmp_ikaruga.cpp
+﻿#include "DxLib.h"
+#include "gv.h"
+#include "imgSoundLoad.h"
+#include <math.h>
+
+// enemyPat_tmp_ikaruga.cpp
 //
 // 斑鳩風：赤/青の弾幕と、自機周囲を回る同色消弾バリア
 //

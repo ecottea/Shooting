@@ -1,4 +1,9 @@
-﻿// enemyPat_QRCode.cpp
+﻿#include "DxLib.h"
+#include "gv.h"
+#include "imgSoundLoad.h"
+#include <math.h>
+
+// enemyPat_QRCode.cpp
 
 // 弾幕：QRコード・バレット
 // 既存の敵弾だけでQRコード風の正方形パターンを形成し、

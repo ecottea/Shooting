@@ -1,4 +1,9 @@
-﻿// 弾幕処理：炭酸怒濤：メントス・フォンテナー
+﻿#include "DxLib.h"
+#include "gv.h"
+#include "imgSoundLoad.h"
+#include <math.h>
+
+// 弾幕処理：炭酸怒濤：メントス・フォンテナー
 static void ShotMentosCola(sEnemyShotSet* pEnemyShotSet)
 {
     // ----------------------------------------------------

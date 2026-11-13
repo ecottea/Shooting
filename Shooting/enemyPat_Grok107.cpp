@@ -1,4 +1,9 @@
-﻿// enemyPat_Tmp.cpp
+﻿#include "DxLib.h"
+#include "gv.h"
+#include "imgSoundLoad.h"
+#include <math.h>
+
+// enemyPat_Tmp.cpp
 // 弾幕：雨下の雷（雷雨の降臨）
 // 既存素材のみ使用：小玉・中玉・大玉・短レーザー など
 

@@ -1,4 +1,9 @@
-﻿// enemyPat_Maze.cpp
+﻿#include "DxLib.h"
+#include "gv.h"
+#include "imgSoundLoad.h"
+#include <math.h>
+
+// enemyPat_Maze.cpp
 // 迷路ステージ：速度0の敵弾で格子状の迷路を構築し、ボスへの到達を阻む
 // 自機は左上、敵機は右下に固定。
 

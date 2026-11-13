@@ -1,4 +1,9 @@
-﻿// enemyPat_Suika.cpp
+﻿#include "DxLib.h"
+#include "gv.h"
+#include "imgSoundLoad.h"
+#include <math.h>
+
+// enemyPat_Suika.cpp
 #include <cmath>
 
 // スイカ割り弾幕処理関数

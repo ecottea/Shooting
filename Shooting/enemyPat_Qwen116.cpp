@@ -1,4 +1,9 @@
-﻿// EnemyPat_CloudChamber_Qwen.cpp
+﻿#include "DxLib.h"
+#include "gv.h"
+#include "imgSoundLoad.h"
+#include <math.h>
+
+// EnemyPat_CloudChamber_Qwen.cpp
 // ウィルソンの霧箱をモチーフにした弾幕パターン
 
 // ============================================================

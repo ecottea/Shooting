@@ -1,4 +1,9 @@
-﻿// EnemyPat_Inbachi_MetaAI.cpp - 陰蜂 檻収縮+反射パターン
+﻿#include "DxLib.h"
+#include "gv.h"
+#include "imgSoundLoad.h"
+#include <math.h>
+
+// EnemyPat_Inbachi_MetaAI.cpp - 陰蜂 檻収縮+反射パターン
 
 // ---------- 檻の共有状態 ----------
 static double g_cageCX = 240.0;

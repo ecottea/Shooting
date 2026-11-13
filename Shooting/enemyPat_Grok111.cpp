@@ -1,4 +1,9 @@
-﻿// enemyPat_Tmp.cpp
+﻿#include "DxLib.h"
+#include "gv.h"
+#include "imgSoundLoad.h"
+#include <math.h>
+
+// enemyPat_Tmp.cpp
 // 弾幕パターン：「ニュートンの落花（Flower of Kent）」難易度強化版
 // ケントの花（ニュートンのリンゴ）をモチーフに、
 // 花が咲く → 花弁が激しく散る → 実が連続で落ちる を既存弾の組み合わせで表現。

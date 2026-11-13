@@ -21,6 +21,7 @@ extern const int stageDataSize;
 // 各敵パターン関数の宣言（ステージ数分）
 extern void EnemyPat_SampleForAI();
 extern void EnemyPat_Tmp();
+/*
 extern void EnemyPat_3Way();
 extern void EnemyPat_Round();
 extern void EnemyPat_Burst();
@@ -1502,3 +1503,12 @@ extern void EnemyPat_ImperishableShooting_Claude();
 extern void EnemyPat_ImperishableShooting_Qwen();
 extern void EnemyPat_ImperishableShooting_MetaAI();
 extern void EnemyPat_ImperishableShooting_Zai();
+*/
+extern void EnemyPat_KnuckleBall_DeepSeek();
+extern void EnemyPat_KnuckleBall_ChatGPT();
+extern void EnemyPat_KnuckleBall_Gemini();
+extern void EnemyPat_KnuckleBall_Grok();
+extern void EnemyPat_KnuckleBall_Claude();
+extern void EnemyPat_KnuckleBall_Qwen();
+extern void EnemyPat_KnuckleBall_MetaAI();
+extern void EnemyPat_KnuckleBall_Zai();

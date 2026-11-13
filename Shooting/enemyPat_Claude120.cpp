@@ -1,4 +1,9 @@
-﻿// enemyPat_nakamawari.cpp
+﻿#include "DxLib.h"
+#include "gv.h"
+#include "imgSoundLoad.h"
+#include <math.h>
+
+// enemyPat_nakamawari.cpp
 // 「仲間割れ」モチーフ：ボス1とボス2が画面内を別々の軌道で移動しながら、
 // 周期的にお互いへ向けて扇状の詰問弾を撃ち合い、時折どちらかが激高して
 // 相手方向への密集バラマキを浴びせ、もう片方がすぐ報復する。

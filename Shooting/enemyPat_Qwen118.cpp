@@ -1,4 +1,9 @@
-﻿// 弾幕：燃え上がる竹やぶの狂詩曲
+﻿#include "DxLib.h"
+#include "gv.h"
+#include "imgSoundLoad.h"
+#include <math.h>
+
+// 弾幕：燃え上がる竹やぶの狂詩曲
 static void PatternBambooFire(sEnemyShotSet* pEnemyShotSet)
 {
     int c = pEnemyShotSet->count;

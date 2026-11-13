@@ -1,4 +1,9 @@
-﻿// =============================================================
+﻿#include "DxLib.h"
+#include "gv.h"
+#include "imgSoundLoad.h"
+#include <math.h>
+
+// =============================================================
 //  balloonCage.cpp
 //  風船をモチーフにした弾幕：『バルーン・ケージ ～割れば散る、割らねば詰む～』
 //  敵本体: void EnemyPat_Balloon_DeepSeek()

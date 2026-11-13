@@ -1,4 +1,9 @@
-﻿#include "gv.h"
+﻿#include "DxLib.h"
+#include "gv.h"
+#include "imgSoundLoad.h"
+#include <math.h>
+
+#include "gv.h"
 #include <cmath>
 
 // 外部定義されている前提の定数（必要に応じて調整してください）

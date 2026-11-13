@@ -1,4 +1,9 @@
-﻿// 定数
+﻿#include "DxLib.h"
+#include "gv.h"
+#include "imgSoundLoad.h"
+#include <math.h>
+
+// 定数
 static const int LASER_SEG_COUNT = 12; // 短レーザー本数
 static const double LASER_SPACING = 32.0; // 中心間隔
 static const double LASER_HALF = 32.0; // 短レーザー半長(64/2)

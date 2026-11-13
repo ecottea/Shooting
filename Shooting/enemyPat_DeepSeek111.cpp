@@ -1,4 +1,9 @@
-﻿// enemyPat_Tmp.cpp
+﻿#include "DxLib.h"
+#include "gv.h"
+#include "imgSoundLoad.h"
+#include <math.h>
+
+// enemyPat_Tmp.cpp
 // 弾幕：花冠落果「ケントの林檎」
 //   ケントの花が咲き → リンゴが実り → 重力で落ち → 割れて種と花粉を散らす
 //

@@ -1,4 +1,9 @@
-﻿#include <math.h>
+﻿#include "DxLib.h"
+#include "gv.h"
+#include "imgSoundLoad.h"
+#include <math.h>
+
+#include <math.h>
 
 // 弾幕名：狂蜂ノ繭（きょうほうのまゆ）
 

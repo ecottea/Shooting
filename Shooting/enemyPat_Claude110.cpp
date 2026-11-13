@@ -1,4 +1,9 @@
-﻿// enemyPat_ringToss.cpp
+﻿#include "DxLib.h"
+#include "gv.h"
+#include "imgSoundLoad.h"
+#include <math.h>
+
+// enemyPat_ringToss.cpp
 // 弾幕：輪投げ
 //
 // 使用素材:

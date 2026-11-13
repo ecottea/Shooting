@@ -1,4 +1,9 @@
-﻿// 弾幕：禁忌「レーヴァテイン」
+﻿#include "DxLib.h"
+#include "gv.h"
+#include "imgSoundLoad.h"
+#include <math.h>
+
+// 弾幕：禁忌「レーヴァテイン」
 static void ShotLevatein(sEnemyShotSet* pEnemyShotSet)
 {
     // 周期開始時の初期化

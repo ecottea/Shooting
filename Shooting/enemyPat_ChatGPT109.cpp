@@ -1,4 +1,9 @@
-﻿// enemyPat_rose.cpp
+﻿#include "DxLib.h"
+#include "gv.h"
+#include "imgSoundLoad.h"
+#include <math.h>
+
+// enemyPat_rose.cpp
 
 // バラ曲線を描く弾
 static void ShotRose(sEnemyShotSet* pEnemyShotSet)

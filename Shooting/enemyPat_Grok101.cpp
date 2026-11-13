@@ -1,4 +1,9 @@
-﻿// enemyPat_Tmp.cpp
+﻿#include "DxLib.h"
+#include "gv.h"
+#include "imgSoundLoad.h"
+#include <math.h>
+
+// enemyPat_Tmp.cpp
 // ファランクスをモチーフにした密集方陣弾幕
 
 // 弾幕：密集方陣（ファランクス・ウォール）

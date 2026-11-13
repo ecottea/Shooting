@@ -1,4 +1,9 @@
-﻿
+﻿#include "DxLib.h"
+#include "gv.h"
+#include "imgSoundLoad.h"
+#include <math.h>
+
+
 // 弾幕：雪だるまの解凍
 // 使用素材：
 //   弾   : 小玉(白/シアン), 中玉(白), 大玉(白)

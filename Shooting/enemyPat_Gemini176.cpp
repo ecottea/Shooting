@@ -1,4 +1,9 @@
-﻿// 弾幕：線香花火のライフサイクル（点火・激発・終息）
+﻿#include "DxLib.h"
+#include "gv.h"
+#include "imgSoundLoad.h"
+#include <math.h>
+
+// 弾幕：線香花火のライフサイクル（点火・激発・終息）
 static void ShotSenshokuHanabi(sEnemyShotSet* pEnemyShotSet)
 {
     sEnemyShot* pEnemyShot;

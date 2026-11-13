@@ -1,4 +1,9 @@
-﻿// enemyPat_nightSkyCarpet.cpp
+﻿#include "DxLib.h"
+#include "gv.h"
+#include "imgSoundLoad.h"
+#include <math.h>
+
+// enemyPat_nightSkyCarpet.cpp
 // 流符「夜空のカーペット」実装ファイル
 
 // 弾幕：流符「夜空のカーペット」

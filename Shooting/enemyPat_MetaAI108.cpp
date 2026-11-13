@@ -1,4 +1,9 @@
-﻿// enemyPat_Tmp.cpp - 速度0の格子迷路ステージ
+﻿#include "DxLib.h"
+#include "gv.h"
+#include "imgSoundLoad.h"
+#include <math.h>
+
+// enemyPat_Tmp.cpp - 速度0の格子迷路ステージ
 
 static void ShotMazeWall(sEnemyShotSet* pEnemyShotSet)
 {

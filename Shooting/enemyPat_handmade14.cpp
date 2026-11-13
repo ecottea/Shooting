@@ -1,4 +1,10 @@
-﻿#include <windows.h>
+﻿#include "DxLib.h"
+#include "gv.h"
+#include "imgSoundLoad.h"
+#include <string>
+#include <math.h>
+
+#include <windows.h>
 #include <gdiplus.h>
 #include <array>
 #include <map>

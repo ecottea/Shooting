@@ -1,4 +1,9 @@
-﻿// enemyPat_phalanx.cpp
+﻿#include "DxLib.h"
+#include "gv.h"
+#include "imgSoundLoad.h"
+#include <math.h>
+
+// enemyPat_phalanx.cpp
 
 // 弾幕：ファランクス・チャージ（重装方陣の突撃）
 static void ShotPhalanx(sEnemyShotSet* pEnemyShotSet)

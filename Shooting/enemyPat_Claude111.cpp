@@ -1,4 +1,9 @@
-﻿// enemyPat_kentoNoHana.cpp
+﻿#include "DxLib.h"
+#include "gv.h"
+#include "imgSoundLoad.h"
+#include <math.h>
+
+// enemyPat_kentoNoHana.cpp
 //
 // 弾幕：ケントの花（ニュートンのリンゴ）
 //

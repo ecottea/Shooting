@@ -1,4 +1,9 @@
-﻿// EnemyPat_PythagoreanTheorem_MetaAI.cpp
+﻿#include "DxLib.h"
+#include "gv.h"
+#include "imgSoundLoad.h"
+#include <math.h>
+
+// EnemyPat_PythagoreanTheorem_MetaAI.cpp
 // 三平方の定理の証明「並べ替えの証明」をモチーフにした弾幕パターン
 //
 // 証明の流れ:

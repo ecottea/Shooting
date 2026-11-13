@@ -1,4 +1,9 @@
-﻿// EnemyPat_PopUpAds_MetaAI.cpp - ポップアップ広告弾幕
+﻿#include "DxLib.h"
+#include "gv.h"
+#include "imgSoundLoad.h"
+#include <math.h>
+
+// EnemyPat_PopUpAds_MetaAI.cpp - ポップアップ広告弾幕
 
 // ==========================================
 // ポップアップ1枚の挙動

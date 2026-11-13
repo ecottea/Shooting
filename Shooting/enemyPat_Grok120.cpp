@@ -1,4 +1,9 @@
-﻿// 弾幕：直線弾（相手orプレイヤー狙い）
+﻿#include "DxLib.h"
+#include "gv.h"
+#include "imgSoundLoad.h"
+#include <math.h>
+
+// 弾幕：直線弾（相手orプレイヤー狙い）
 static void ShotStraight(sEnemyShotSet* pEnemyShotSet)
 {
     sEnemyShot* pEnemyShot;

@@ -1,4 +1,9 @@
-﻿// enemyPat_rainThunder.cpp
+﻿#include "DxLib.h"
+#include "gv.h"
+#include "imgSoundLoad.h"
+#include <math.h>
+
+// enemyPat_rainThunder.cpp
 
 // 雨粒：青い小玉を上から大量に降らせる
 static void ShotRain(sEnemyShotSet* pEnemyShotSet)

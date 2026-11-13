@@ -3,250 +3,168 @@
 #include "imgSoundLoad.h"
 #include <math.h>
 
-// ============================================================
-// 弾幕：インペリッシャブルシューティング風（東方永夜抄 Ex）
-//
-// 基本パターン（1つの sEnemyShotSet が 1つの弾の輪を担当）：
-//   1. 高速な菱形弾の160way全方位弾を撃ち、等加速度で減速して半径Rで停止させる
-//      （このとき margin = 240.0 にして、画面外にはみ出す弾が自動消去されないようにする）
-//   2. 1秒（60フレーム）待機
-//   3. f(i) := 25 * abs(i % 16 - 8)
-//   4. 2秒（120フレーム）かけて i 番目の弾の半径を R + f(i) にする
-//      （弾速は0から始めて徐々に加速し、R + f(i) で停止する）
-//   5. 2秒（120フレーム）かけて全ての弾の半径を R に戻す
-//      （弾速は0から始めて徐々に加速し、R で停止する）
-//   6. 0.5秒（30フレーム）待機
-//   7. 全ての弾の弾速を高速にして全方位へ放出
-//
-// 基本パターンは、全方位弾の中心(X,Y)・半径R・基準角度・直前の基本パターンとの
-// 時間間隔を変えながら繰り返し撃つ。
-//
-// 【ランダム性について】
-//   本パターンは GetRand 等の乱数を一切使用しない。中心・半径・間隔・基準角度は
-//   すべて下記の固定ルーチン表で決まり、プレイヤー位置にも依存しないため、
-//   弾幕は常に完全に同じ手順で展開する（リプレイのseed値にも依存しない）。
-//   そのうえで「詰み（回避不可能な局面）」が起きないよう、
-//   ・輪の中心は画面上半分を中心とした8か所の固定座標を巡回させ、画面の下側に
-//     常時逃げ込める領域を残す
-//   ・「直前の輪の近くに短い間隔で撃つ」局面と「遠くへ長い間隔で撃つ」局面を
-//     交互に織り交ぜ、避け方が単調にならないようにする
-//   ・放出波（高速弾の環）が画面内に存在する時間は約40フレームに対し、放出と
-//     放出の間は最低でも約114フレーム空けてあるため、高速弾の波が2つ同時に
-//     画面内で交差することはない
-//   ・基準角度は1輪ごとに黄金角（約137.5°）ずつずれ、輪・花弁の並びが揃わない
-//     ようにしてある
-//
-// pEnemyShotSet->param_d[0] : 停止半径 R
-// pEnemyShotSet->param_i[0] : 撃ち出し～停止までのフレーム数 t1（Rと初速から決まる）
-// pEnemyShot->param_i[0]    : 全方位弾の番号 i（0～159）
-// pEnemyShot->param_d[2]    : f(i)
-//
-// 注意：count / pEnemyShotSet->count / pEnemyShot->count のインクリメントと
-// 画面外の弾の消去はメインルーチンが行うため、ここでは行わない。
-// ============================================================
-
-// 基本パターン：菱形弾160wayの輪
-static void ShotImperishableRing(sEnemyShotSet* pEnemyShotSet)
+// 弾幕：ナックルボール（漂う縫い目）
+static void ShotKnuckleBall(sEnemyShotSet* pEnemyShotSet)
 {
-    static const int    N_WAY = 160;   // 全方位弾のway数
-    static const double V_FIRE = 14.0;  // 撃ち出し時の弾速（1.）
-    static const double V_SHOT = 12.0;  // 放出時の弾速（7.）
+    if (pEnemyShotSet->count == 0) {
+        // 発射予告・効果音
+        if (CheckSoundMem(sound_enemyShot_medium)) StopSoundMem(sound_enemyShot_medium);
+        PlaySoundMem(sound_enemyShot_medium, DX_PLAYTYPE_BACK);
 
-    sEnemyShot* pShot;
-    int    c = pEnemyShotSet->count;
-    double R = pEnemyShotSet->param_d[0];
+        // ---------------------------------------------------------
+        // 1. 親弾（ナックルボール本体）の生成
+        // ---------------------------------------------------------
+        sEnemyShot* pParent = new sEnemyShot;
+        pParent->x = pEnemyShotSet->x;
+        pParent->y = pEnemyShotSet->y;
+        pParent->muki = pEnemyShotSet->muki;
+        pParent->speed = 0.5+ pEnemyShotSet->param_i[15]*0.5; // 初速は遅め（フォークのような滞空感）
+        pParent->kind = img_enemyShotMediumBall[6]; // 白・中玉
+        pParent->param_i[0] = 1; // 親弾識別フラグ
 
-    if (c == 0) {
-        // ---- 1. 高速な菱形の160way全方位弾 ----
-        if (CheckSoundMem(sound_enemyShot_heavy)) StopSoundMem(sound_enemyShot_heavy);
-        PlaySoundMem(sound_enemyShot_heavy, DX_PLAYTYPE_BACK);
+        // 速度ベクトルを param_d に保存して、以降の揺れ計算に使用する
+        pParent->param_d[0] = cos(pEnemyShotSet->muki) * pParent->speed;
+        pParent->param_d[1] = sin(pEnemyShotSet->muki) * pParent->speed;
 
-        // 等加速度減速でちょうど半径Rで止まるよう、フレーム数t1と初速v0を確定させる
-        // （停止までの距離 = v0 * t1 / 2 = R となるようにする）
-        int t1 = (int)(2.0 * R / V_FIRE + 0.5);
-        if (t1 < 8) t1 = 8;
-        pEnemyShotSet->param_i[0] = t1;
+        // リストに追加
+        pParent->prev = pEnemyShotSet->pEnemyShotHead->prev;
+        pParent->next = pEnemyShotSet->pEnemyShotHead;
+        pEnemyShotSet->pEnemyShotHead->prev->next = pParent;
+        pEnemyShotSet->pEnemyShotHead->prev = pParent;
 
-        for (int i = 0; i < N_WAY; i++) {
-            pShot = new sEnemyShot;
+        // ---------------------------------------------------------
+        // 2. 子弾（縫い目）の生成
+        // ---------------------------------------------------------
+        for (int i = 0; i < 3; i++) {
+            sEnemyShot* pChild = new sEnemyShot;
+            pChild->kind = img_enemyShotSmallBall[0]; // 赤・小玉
+            pChild->param_i[0] = 0; // 子弾識別フラグ
 
-            pShot->margin = 240.0;  // 指定：画面外判定で消えないようにする
-            pShot->muki = pEnemyShotSet->muki + (double)i * (2.0 * DX_PI / N_WAY);
-            pShot->speed = 2.0 * R / t1;
-            pShot->x = pEnemyShotSet->x;
-            pShot->y = pEnemyShotSet->y;
-            pShot->kind = img_enemyShotDiamond[5];  // マゼンタの菱形弾
-            pShot->param_i[0] = i;
-            pShot->param_d[2] = 25.0 * abs(i % 16 - 8);  // f(i)
+            // 初期配置：進行方向に対して「左(-90度)」「正面(0度)」「右(+90度)」のCの字配置
+            double base_angle = pEnemyShotSet->muki + (-DX_PI / 2.0) + (DX_PI / 2.0) * (double)i;
+            pChild->param_d[0] = 10.0;   // 親弾からの距離
+            pChild->param_d[1] = base_angle; // 現在の角度
 
-            pShot->prev = pEnemyShotSet->pEnemyShotHead->prev;
-            pShot->next = pEnemyShotSet->pEnemyShotHead;
-            pEnemyShotSet->pEnemyShotHead->prev->next = pShot;
-            pEnemyShotSet->pEnemyShotHead->prev = pShot;
+            // 回転速度：不規則にするためランダムな速さと向きを与える
+            // GetRand(10) は 0〜10 を返す -> 0.03 〜 0.13 の範囲
+            double rot_speed = 0.03 + GetRand(10) / 100.0;
+            if (GetRand(1) == 0) {
+                rot_speed *= -1.0; // 50%の確率で逆回転
+            }
+            pChild->param_d[2] = rot_speed;
+
+            // リストに追加
+            pChild->prev = pEnemyShotSet->pEnemyShotHead->prev;
+            pChild->next = pEnemyShotSet->pEnemyShotHead;
+            pEnemyShotSet->pEnemyShotHead->prev->next = pChild;
+            pEnemyShotSet->pEnemyShotHead->prev = pChild;
         }
     }
 
-    int t1 = pEnemyShotSet->param_i[0];
+    // ---------------------------------------------------------
+    // 3. 弾の更新処理
+    // ---------------------------------------------------------
+    sEnemyShot* pParent = nullptr;
+    sEnemyShot* pShot = pEnemyShotSet->pEnemyShotHead->next;
 
-    if (c == t1 + 60) {
-        // ---- 4. 花弁の展開開始：予告音（放出が近いことを知らせる） ----
-        if (CheckSoundMem(sound_enemyCharge)) StopSoundMem(sound_enemyCharge);
-        PlaySoundMem(sound_enemyCharge, DX_PLAYTYPE_BACK);
-    }
-    if (c == t1 + 330) {
-        // ---- 7. 全ての弾の弾速を高速にする ----
-        if (CheckSoundMem(sound_enemyShot_extreme)) StopSoundMem(sound_enemyShot_extreme);
-        PlaySoundMem(sound_enemyShot_extreme, DX_PLAYTYPE_BACK);
-
-        pShot = pEnemyShotSet->pEnemyShotHead->next;
-        while (pShot != pEnemyShotSet->pEnemyShotHead) {
-            pShot->speed = V_SHOT;
-            pShot = pShot->next;
+    // まず親弾を探す（param_i[0] == 1 のもの）
+    while (pShot != pEnemyShotSet->pEnemyShotHead) {
+        if (pShot->param_i[0] == 1) {
+            pParent = pShot;
+            break;
         }
+        pShot = pShot->next;
     }
 
-    // ---- 弾の移動 ----
-    // 半径は set->count から毎フレーム解析的に求めるので誤差が蓄積しない。
+    // 親弾の更新（ナックル揺れ）
+    if (pParent != nullptr) {
+        double current_speed = sqrt(pParent->param_d[0] * pParent->param_d[0] + pParent->param_d[1] * pParent->param_d[1]);
+
+        if (current_speed > 0.1) {
+            // 進行方向の単位ベクトル
+            double nx = pParent->param_d[0] / current_speed;
+            double ny = pParent->param_d[1] / current_speed;
+
+            // ランダムな横揺れを与える (GetRand(4)は0〜4を返すので、-2 〜 2 になる)
+            double force = (GetRand(4) - 2) / 25.0;
+
+            // 垂直方向に力を加えて軌道をずらす
+            pParent->param_d[0] += -ny * force;
+            pParent->param_d[1] += nx * force;
+        }
+
+        // 速度が低下しすぎて画面に届かなくならないよう、最低速度を補正
+        current_speed = sqrt(pParent->param_d[0] * pParent->param_d[0] + pParent->param_d[1] * pParent->param_d[1]);
+        if (current_speed < 1.0) {
+            double scale = 1.0 / current_speed;
+            pParent->param_d[0] *= scale;
+            pParent->param_d[1] *= scale;
+            current_speed = 1.0;
+        }
+
+        pParent->x += pParent->param_d[0];
+        pParent->y += pParent->param_d[1];
+        pParent->muki = atan2(pParent->param_d[1], pParent->param_d[0]);
+        pParent->speed = current_speed;
+    }
+
+    // 子弾の更新（親弾の周りを回転）
     pShot = pEnemyShotSet->pEnemyShotHead->next;
     while (pShot != pEnemyShotSet->pEnemyShotHead) {
-        if (c >= t1 + 330) {
-            // 7. 放出後は等速直線運動（画面外消去はメインルーチンに任せる）
-            pShot->x += pShot->speed * cos(pShot->muki);
-            pShot->y += pShot->speed * sin(pShot->muki);
-        }
-        else {
-            double f = pShot->param_d[2];
-            double r, v;
-            if (c < t1) {
-                // 1. 撃ち出し → 等加速度減速 → 半径Rで停止
-                double t = (double)c;
-                double v0 = 2.0 * R / t1;
-                double a = v0 / t1;
-                r = v0 * t - 0.5 * a * t * t;
-                v = v0 - a * t;
-            }
-            else if (c < t1 + 60) {
-                // 2. 1秒待機
-                r = R;
-                v = 0.0;
-            }
-            else if (c < t1 + 180) {
-                // 4. 2秒かけて R → R + f(i)（弾速0から加速し、R+f(i)で停止）
-                double t = (double)(c - (t1 + 60));
-                double a = f / 3600.0;  // 0.5 * a * 60^2 = f/2 となる加速度
-                if (t <= 60.0) {
-                    r = R + 0.5 * a * t * t;
-                    v = a * t;
-                }
-                else {
-                    double u = t - 60.0;
-                    r = R + f * 0.5 + (f / 60.0) * u - 0.5 * a * u * u;
-                    v = f / 60.0 - a * u;
-                }
-            }
-            else if (c < t1 + 300) {
-                // 5. 2秒かけて R + f(i) → R（弾速0から加速し、Rで停止）
-                double t = (double)(c - (t1 + 180));
-                double a = f / 3600.0;
-                if (t <= 60.0) {
-                    r = R + f - 0.5 * a * t * t;
-                    v = -a * t;
-                }
-                else {
-                    double u = t - 60.0;
-                    r = R + f * 0.5 - (f / 60.0) * u + 0.5 * a * u * u;
-                    v = -f / 60.0 + a * u;
-                }
-            }
-            else {
-                // 6. 0.5秒待機
-                r = R;
-                v = 0.0;
-            }
-            pShot->speed = v;
-            pShot->x = pEnemyShotSet->x + r * cos(pShot->muki);
-            pShot->y = pEnemyShotSet->y + r * sin(pShot->muki);
+        if (pShot->param_i[0] == 0 && pParent != nullptr) {
+            // 角度を更新
+            pShot->param_d[1] += pShot->param_d[2];
+
+            // 親弾を基準に相対座標を計算
+            pShot->x = pParent->x + cos(pShot->param_d[1]) * pShot->param_d[0];
+            pShot->y = pParent->y + sin(pShot->param_d[1]) * pShot->param_d[0];
+
+            // 見た目の向き（回転の接線方向に見えるとそれっぽい）
+            pShot->muki = pShot->param_d[1] + DX_PI / 2.0;
+            pShot->speed = 0.0; // 相対座標で管理するため絶対速度は0扱い
         }
         pShot = pShot->next;
     }
 }
 
-// ============================================================
 // 敵本体のパターン
-// 固定ルーチン表に従って基本パターンを繰り返し撃つ。
-// ============================================================
 void EnemyPat_Tmp()
 {
-    // 固定ルーチン表：輪の中心(X,Y)・停止半径R・次の基本パターンまでの間隔(フレーム)
-    // 中心は「花弁の先端（半径 R + 200）が画面外マージン240pxの内側に収まる」
-    // 範囲（X,Y ∈ [R-36, 516-R]）から選んである。8か所で1ルーチン（1440フレーム）。
-    static const struct {
-        double x, y;   // 輪の中心
-        double R;      // 停止半径
-        int interval;  // 次の基本パターンまでの間隔
-    } ringTable[] = {
-        { 240.0, 140.0, 140.0, 190 },  // 上中央
-        { 245.0, 195.0, 115.0, 110 },  // 直前の輪の近く・短めの間隔
-        { 130.0, 240.0, 140.0, 250 },  // 左へ遠く・長めの間隔
-        { 350.0, 240.0, 140.0, 250 },  // 右へ遠く・長めの間隔
-        { 345.0, 180.0, 115.0, 110 },  // 直前の輪の近く・短めの間隔
-        { 240.0, 250.0, 150.0, 260 },  // 中央・大きい輪・長めの間隔
-        { 140.0, 150.0, 120.0, 130 },  // 左上
-        { 340.0, 150.0, 120.0, 140 },  // 右上
-    };
-    static const int N_RING = (int)(sizeof(ringTable) / sizeof(ringTable[0]));
-
-    static int nextFire;      // 次に基本パターンを撃つフレーム
-    static int ringIndex;     // 次に撃つ輪のルーチン表番号
-    static double baseAngle;  // 基準角度
+    static int muki;
+    static int shot_count;
 
     if (count == 1) {
         // ゲーム画面は 480x480
         enemy.x = 240.0;
         enemy.y = 40.0;
         enemy.maxHp = enemy.hp = 200; // 200から変更しないこと
-        nextFire = count + 40;
-        ringIndex = 0;
-        baseAngle = 0.0;
+        muki = 1;
+        shot_count = 0;
     }
     else {
-        // ボスは固定軌道（サイン波）をゆっくり漂う。ランダム要素なし。
-        enemy.x = 240.0 + 100.0 * sin(2.0 * DX_PI * (count - 1) / 480.0);
-        enemy.y = 60.0 - 20.0 * cos(2.0 * DX_PI * (count - 1) / 240.0);
+        // 敵本体の移動（左右にゆっくり往復）
+        enemy.x += 0.98 * (double)muki;
+        if (count % 120 == 60) muki *= -1;
     }
 
-    if (count < nextFire) return;
+    // 60フレーム(約1秒)ごとに弾幕セットを生成
+    if (count % 60 == 1) for(int i=0;i<7;i++){
+        sEnemyShotSet* pEnemyShotSet = new sEnemyShotSet;
+        pEnemyShotSet->count = 0;
+        pEnemyShotSet->patternFunc = ShotKnuckleBall;
+        pEnemyShotSet->x = enemy.x;
+        pEnemyShotSet->y = enemy.y + 10.0;
+        pEnemyShotSet->muki = atan2(player.y - pEnemyShotSet->y, player.x - pEnemyShotSet->x);
+        pEnemyShotSet->kind = shot_count++;
+        pEnemyShotSet->param_i[15] = i;
 
-    // 固定ルーチンに従って基本パターンを撃つ
-    double R = ringTable[ringIndex].R;
-    double cx = ringTable[ringIndex].x;
-    double cy = ringTable[ringIndex].y;
-    int    interval = ringTable[ringIndex].interval;
-    int    kind = ringIndex;
-    ringIndex = (ringIndex + 1) % N_RING;
+        pEnemyShotSet->pEnemyShotHead = new sEnemyShot;
+        pEnemyShotSet->pEnemyShotHead->prev = pEnemyShotSet->pEnemyShotHead;
+        pEnemyShotSet->pEnemyShotHead->next = pEnemyShotSet->pEnemyShotHead;
 
-    sEnemyShotSet* pEnemyShotSet = new sEnemyShotSet;
-    pEnemyShotSet->count = 0;
-    pEnemyShotSet->patternFunc = ShotImperishableRing;
-    pEnemyShotSet->x = cx;
-    pEnemyShotSet->y = cy+100;
-    pEnemyShotSet->muki = baseAngle;  // 基準角度
-    pEnemyShotSet->kind = kind;
-    pEnemyShotSet->alive = 480;       // 放出後の弾の掃除まで存在を保証する
-    pEnemyShotSet->param_d[0] = R;
-
-    pEnemyShotSet->pEnemyShotHead = new sEnemyShot;
-    pEnemyShotSet->pEnemyShotHead->prev = pEnemyShotSet->pEnemyShotHead;
-    pEnemyShotSet->pEnemyShotHead->next = pEnemyShotSet->pEnemyShotHead;
-
-    pEnemyShotSet->prev = enemyShotSetHead.prev;
-    pEnemyShotSet->next = &enemyShotSetHead;
-    enemyShotSetHead.prev->next = pEnemyShotSet;
-    enemyShotSetHead.prev = pEnemyShotSet;
-
-    // 基準角度を黄金角（約137.5°）ずつずらし、輪・花弁の並びが揃わないようにする
-    baseAngle += DX_PI * 2.0 * (1.0 - 1.0 / 1.618034);
-    if (baseAngle > DX_PI * 2.0) baseAngle -= DX_PI * 2.0;
-
-    nextFire = count + interval;
+        pEnemyShotSet->prev = enemyShotSetHead.prev;
+        pEnemyShotSet->next = &enemyShotSetHead;
+        enemyShotSetHead.prev->next = pEnemyShotSet;
+        enemyShotSetHead.prev = pEnemyShotSet;
+    }
 }

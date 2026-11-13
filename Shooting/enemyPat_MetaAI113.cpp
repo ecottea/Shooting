@@ -1,4 +1,9 @@
-﻿// EnemyPat_miComet_MetaAI.cpp
+﻿#include "DxLib.h"
+#include "gv.h"
+#include "imgSoundLoad.h"
+#include <math.h>
+
+// EnemyPat_miComet_MetaAI.cpp
 // 桜(マゼンタ) + 彗星(シアン) の斑鳩風弾幕
 
 static const int BARRIER_NUM = 16;

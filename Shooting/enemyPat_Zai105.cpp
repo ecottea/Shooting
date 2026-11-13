@@ -1,4 +1,9 @@
-﻿// enemyPat_Tmp.cpp
+﻿#include "DxLib.h"
+#include "gv.h"
+#include "imgSoundLoad.h"
+#include <math.h>
+
+// enemyPat_Tmp.cpp
 // 弾幕:スイカ割り
 // 緑の大玉でスイカの球体を作り、黄レーザーの「棒」で割ると
 // 赤い果汁・緑の外皮リング(割れ目あり)・曲がる種弾が飛散するパターン

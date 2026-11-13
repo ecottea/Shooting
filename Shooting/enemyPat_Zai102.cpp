@@ -1,4 +1,9 @@
-﻿// enemyPat_popupHell.cpp
+﻿#include "DxLib.h"
+#include "gv.h"
+#include "imgSoundLoad.h"
+#include <math.h>
+
+// enemyPat_popupHell.cpp
 // 弾幕：閉じろ!閉じろ!ポップアップ地獄
 //
 // 【概要】白弾で矩形の「ポップアップウィンドウ」を構成し、画面下部から湧かせて上昇させる。

@@ -1,4 +1,9 @@
-﻿// enemyPat_takeyabuYaketa.cpp
+﻿#include "DxLib.h"
+#include "gv.h"
+#include "imgSoundLoad.h"
+#include <math.h>
+
+// enemyPat_takeyabuYaketa.cpp
 //
 // 弾幕モチーフ：「竹やぶ焼けた」
 // 静止した竹やぶ(縦に並んだ短レーザーの節)が下から炎に炙られ、

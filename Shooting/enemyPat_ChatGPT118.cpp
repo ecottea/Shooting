@@ -1,4 +1,9 @@
-﻿// 前方宣言
+﻿#include "DxLib.h"
+#include "gv.h"
+#include "imgSoundLoad.h"
+#include <math.h>
+
+// 前方宣言
 static void ShotBamboo(sEnemyShotSet* pEnemyShotSet);
 static void ShotFireBurst(sEnemyShotSet* pEnemyShotSet);
 static void ShotEmber(sEnemyShotSet* pEnemyShotSet);

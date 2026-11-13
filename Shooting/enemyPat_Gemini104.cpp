@@ -1,4 +1,9 @@
-﻿// 弾幕：粘着剥離「ワックス・ストリップ」
+﻿#include "DxLib.h"
+#include "gv.h"
+#include "imgSoundLoad.h"
+#include <math.h>
+
+// 弾幕：粘着剥離「ワックス・ストリップ」
 static void ShotWaxStrip(sEnemyShotSet* pEnemyShotSet)
 {
     // --- 第1段階：塗り拡げ（塗布） ---

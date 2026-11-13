@@ -1,4 +1,9 @@
-﻿// ============================================================
+﻿#include "DxLib.h"
+#include "gv.h"
+#include "imgSoundLoad.h"
+#include <math.h>
+
+// ============================================================
 // 雪だるまモチーフ弾幕：スノーマン・ブリザード
 //  ファイル：EnemyPat_Snowman_MetaAI.cpp（新規1ファイル）
 //  敵本体：void EnemyPat_Snowman_MetaAI()

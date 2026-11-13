@@ -1,4 +1,9 @@
-﻿// enemyPat_Tmp.cpp
+﻿#include "DxLib.h"
+#include "gv.h"
+#include "imgSoundLoad.h"
+#include <math.h>
+
+// enemyPat_Tmp.cpp
 // 弾幕「風船割り・祝砲」
 // ・風船(大型弾)は無害でふわふわ自機へ接近してくる
 // ・風船に自機ショットを当てると割れて、色に応じた子弾がばら撒かれる

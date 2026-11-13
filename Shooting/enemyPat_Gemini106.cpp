@@ -1,4 +1,9 @@
-﻿// ----------------------------------------------------
+﻿#include "DxLib.h"
+#include "gv.h"
+#include "imgSoundLoad.h"
+#include <math.h>
+
+// ----------------------------------------------------
 // ボス1(赤)の弾幕：右回転の16way
 // ----------------------------------------------------
 static void ShotRed(sEnemyShotSet* pEnemyShotSet)

@@ -1,4 +1,9 @@
-﻿// enemyPat_tmp.cpp
+﻿#include "DxLib.h"
+#include "gv.h"
+#include "imgSoundLoad.h"
+#include <math.h>
+
+// enemyPat_tmp.cpp
 // 弾幕:「エアホッケー・ラリー」
 //  大玉=パック / 中玉=マレット / 小玉=アイスのスパーク として表現する
 //

@@ -1,4 +1,9 @@
-﻿// 弾幕：仲間割れ大戦
+﻿#include "DxLib.h"
+#include "gv.h"
+#include "imgSoundLoad.h"
+#include <math.h>
+
+// 弾幕：仲間割れ大戦
 static void ShotFight(sEnemyShotSet* pEnemyShotSet)
 {
     sEnemyShot* pEnemyShot;

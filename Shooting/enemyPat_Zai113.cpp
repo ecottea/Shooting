@@ -1,4 +1,9 @@
-﻿// enemyPat_Tmp.cpp
+﻿#include "DxLib.h"
+#include "gv.h"
+#include "imgSoundLoad.h"
+#include <math.h>
+
+// enemyPat_Tmp.cpp
 // 桜（マゼンタ）× 彗星（シアン）をモチーフにした斑鳩風ボス弾幕
 //
 // 【動作概要】※60FPS想定（1秒=60フレーム）

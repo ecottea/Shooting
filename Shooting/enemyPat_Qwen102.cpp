@@ -1,4 +1,9 @@
-﻿// enemyPat_Tmp.cpp
+﻿#include "DxLib.h"
+#include "gv.h"
+#include "imgSoundLoad.h"
+#include <math.h>
+
+// enemyPat_Tmp.cpp
 // ポップアップ広告をモチーフにした弾幕パターン「スパムウィンドウ・バースト」
 
 // 弾幕：スパムウィンドウ・バースト

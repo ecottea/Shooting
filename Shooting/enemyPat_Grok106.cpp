@@ -1,4 +1,9 @@
-﻿// enemyPat_Tmp.cpp
+﻿#include "DxLib.h"
+#include "gv.h"
+#include "imgSoundLoad.h"
+#include <math.h>
+
+// enemyPat_Tmp.cpp
 // 斑鳩風ポラリティ弾幕（赤/青切り替えバリア付き）
 // ボス1（左）: 赤弾、ボス2（右）: 青弾
 // 単独では回避可能、同時だと回避困難な密度

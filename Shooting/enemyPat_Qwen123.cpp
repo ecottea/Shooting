@@ -1,4 +1,9 @@
-﻿// enemyPat_Tmp.cpp (または enemyPat_sampleForAI.cpp に追記)
+﻿#include "DxLib.h"
+#include "gv.h"
+#include "imgSoundLoad.h"
+#include <math.h>
+
+// enemyPat_Tmp.cpp (または enemyPat_sampleForAI.cpp に追記)
 
 // 弾幕：壁反射とヒットエフェクト
 static void ShotWallBounce(sEnemyShotSet* pEnemyShotSet)

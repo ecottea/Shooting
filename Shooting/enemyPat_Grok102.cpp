@@ -1,4 +1,9 @@
-﻿// enemyPat_Tmp.cpp
+﻿#include "DxLib.h"
+#include "gv.h"
+#include "imgSoundLoad.h"
+#include <math.h>
+
+// enemyPat_Tmp.cpp
 // ポップアップ広告モチーフ弾幕「強制重ね表示ウィンドウ」
 
 // 矩形枠・内部埋め・偽×ボタンを生成するポップアップウィンドウ用パターン

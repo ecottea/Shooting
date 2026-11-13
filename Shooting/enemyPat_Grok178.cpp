@@ -1,4 +1,9 @@
-﻿
+﻿#include "DxLib.h"
+#include "gv.h"
+#include "imgSoundLoad.h"
+#include <math.h>
+
+
 // 弾幕：万華鏡の瞳（Kaleidoscope Eye）
 // 6回対称の放射弾を回転・反射させて万華鏡模様を作る
 // 使用素材：中玉・小玉・菱形弾・鱗弾を中心に、シアン〜マゼンタ系の色を周期的に使用

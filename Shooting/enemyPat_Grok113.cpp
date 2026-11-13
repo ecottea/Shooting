@@ -1,4 +1,9 @@
-﻿// enemyPat_Tmp.cpp
+﻿#include "DxLib.h"
+#include "gv.h"
+#include "imgSoundLoad.h"
+#include <math.h>
+
+// enemyPat_Tmp.cpp
 // 弾幕：桜と彗星（斑鳩風極性弾幕）
 // マゼンタ小玉 = 桜、シアン小玉 = 彗星
 // 同じ色の敵弾は対応する小玉に触れると消滅する

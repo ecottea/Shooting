@@ -1,4 +1,9 @@
-﻿// カルマン渦列をモチーフにした弾幕パターン
+﻿#include "DxLib.h"
+#include "gv.h"
+#include "imgSoundLoad.h"
+#include <math.h>
+
+// カルマン渦列をモチーフにした弾幕パターン
 // 敵本体関数: void EnemyPat_KarmanVortex_Grok()
 // 使用素材: 小玉(img_enemyShotSmallBall) + 中玉(img_enemyShotMediumBall)
 //           色: シアン(3) / 青(4) を左右で使い分け

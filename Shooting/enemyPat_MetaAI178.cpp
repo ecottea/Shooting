@@ -1,4 +1,9 @@
-﻿// ============================================================
+﻿#include "DxLib.h"
+#include "gv.h"
+#include "imgSoundLoad.h"
+#include <math.h>
+
+// ============================================================
 //  万華鏡符「六花廻映 -Kaleidoscope-」
 //  ファイル: EnemyPat_Kaleidoscope_MetaAI.cpp (新規1ファイル)
 //  使い方: enemyPat_sampleForAI.cpp と同じプロジェクトに追加し、

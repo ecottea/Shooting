@@ -1,4 +1,9 @@
-﻿#include <cmath> // std::sin, std::cos, std::abs, std::atan2 用
+﻿#include "DxLib.h"
+#include "gv.h"
+#include "imgSoundLoad.h"
+#include <math.h>
+
+#include <cmath> // std::sin, std::cos, std::abs, std::atan2 用
 
 // --------------------------------------------------------
 // 弾幕：華旋『ローゼン・クロックワーク』

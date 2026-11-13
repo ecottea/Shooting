@@ -1,4 +1,9 @@
-﻿// 弾幕：ゴルトンボード（Galton Board / プリンコ）
+﻿#include "DxLib.h"
+#include "gv.h"
+#include "imgSoundLoad.h"
+#include <math.h>
+
+// 弾幕：ゴルトンボード（Galton Board / プリンコ）
 //
 // 画面上部の投下口(ボス)から小玉を連続的に落とし、三角形状に配置した「釘」に
 // 当たるたびに左右どちらかへランダムに屈曲しながら落下していく。

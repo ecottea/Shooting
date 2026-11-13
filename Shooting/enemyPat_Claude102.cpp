@@ -1,4 +1,9 @@
-﻿// enemyPat_meiwakuPopupRanbu.cpp
+﻿#include "DxLib.h"
+#include "gv.h"
+#include "imgSoundLoad.h"
+#include <math.h>
+
+// enemyPat_meiwakuPopupRanbu.cpp
 //
 // 迷惑ポップアップ乱舞
 // ポップアップ広告をモチーフにした4フェーズパターン。

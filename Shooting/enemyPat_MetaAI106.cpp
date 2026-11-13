@@ -1,4 +1,9 @@
-﻿// EnemyPat_Ikaruga_MetaAI.cpp - 斑鳩風吸収弾幕
+﻿#include "DxLib.h"
+#include "gv.h"
+#include "imgSoundLoad.h"
+#include <math.h>
+
+// EnemyPat_Ikaruga_MetaAI.cpp - 斑鳩風吸収弾幕
 
 //------------------------------------------------------------
 // 定数

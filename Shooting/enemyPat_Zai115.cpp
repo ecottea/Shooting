@@ -1,4 +1,9 @@
-﻿// enemyPat_Tmp.cpp
+﻿#include "DxLib.h"
+#include "gv.h"
+#include "imgSoundLoad.h"
+#include <math.h>
+
+// enemyPat_Tmp.cpp
 // 裏隠しボス「陰蜂」イメージの超弾幕パターン: 冥界狂想曲
 //
 // 構成 (敵HP 200 をフェーズ分けの基準にする):

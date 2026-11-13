@@ -1,4 +1,9 @@
-﻿// enemyPat_Tmp.cpp
+﻿#include "DxLib.h"
+#include "gv.h"
+#include "imgSoundLoad.h"
+#include <math.h>
+
+// enemyPat_Tmp.cpp
 // 弾幕：コッホ雪片（Koch Snowflake）
 // 既存の敵弾（小玉・中玉）を組み合わせてコッホ雪片の輪郭を段階的に形成し、外側へ拡大させる
 

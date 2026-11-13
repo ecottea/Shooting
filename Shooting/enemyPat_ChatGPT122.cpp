@@ -1,4 +1,9 @@
-﻿// 弾幕：ゴルトン弾盤
+﻿#include "DxLib.h"
+#include "gv.h"
+#include "imgSoundLoad.h"
+#include <math.h>
+
+// 弾幕：ゴルトン弾盤
 //
 // 上から落ちてくる弾が、盤面に並んだ「釘」に見立てた弾の位置を
 // 仮想的に参照しながら左右へ分岐し、下部へ多数の列として流れ込む。

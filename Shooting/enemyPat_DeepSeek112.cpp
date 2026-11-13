@@ -1,4 +1,9 @@
-﻿// enemyPat_qrcodeScan.cpp
+﻿#include "DxLib.h"
+#include "gv.h"
+#include "imgSoundLoad.h"
+#include <math.h>
+
+// enemyPat_qrcodeScan.cpp
 //
 // 弾幕：QRコード・スキャン
 //  - 21x21 の QR コード風モジュールを白い中玉で形成する

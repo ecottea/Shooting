@@ -1,4 +1,9 @@
-﻿// enemyPat_Tmp.cpp - スイカ割り
+﻿#include "DxLib.h"
+#include "gv.h"
+#include "imgSoundLoad.h"
+#include <math.h>
+
+// enemyPat_Tmp.cpp - スイカ割り
 // gv.h で定義されている前提: count, enemy, player, enemyShotSetHead, GetRand, DX_PI
 
 static sEnemyShotSet* g_pSuikaSet = nullptr;

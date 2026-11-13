@@ -1,4 +1,9 @@
-﻿// 弾幕：雪だるま「スノーマン・パレード」
+﻿#include "DxLib.h"
+#include "gv.h"
+#include "imgSoundLoad.h"
+#include <math.h>
+
+// 弾幕：雪だるま「スノーマン・パレード」
 // 既存の敵弾素材だけで雪だるま・降雪・雪玉を表現する。
 
 // 雪だるまの部品。param_i[0] == 0 の間は雪だるまに付属し、

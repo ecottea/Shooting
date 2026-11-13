@@ -1,4 +1,9 @@
-﻿// enemyPat_TamasudareShichihenge.cpp
+﻿#include "DxLib.h"
+#include "gv.h"
+#include "imgSoundLoad.h"
+#include <math.h>
+
+// enemyPat_TamasudareShichihenge.cpp
 // 玉簾七変化（たますだれしちへんげ）
 // 南京玉すだれ（大道芸）をモチーフにした無限ループ4フェーズパターン。
 //

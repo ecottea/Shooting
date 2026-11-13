@@ -1,4 +1,9 @@
-﻿// enemyPat_wilsonCloudChamber.cpp
+﻿#include "DxLib.h"
+#include "gv.h"
+#include "imgSoundLoad.h"
+#include <math.h>
+
+// enemyPat_wilsonCloudChamber.cpp
 // 弾幕：ウィルソンの霧箱
 
 // 霧を構成する小玉。広い範囲をゆっくり漂いながら下降する。

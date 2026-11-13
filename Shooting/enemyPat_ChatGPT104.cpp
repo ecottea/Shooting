@@ -1,4 +1,9 @@
-﻿// enemyPat_brazilianWax.cpp
+﻿#include "DxLib.h"
+#include "gv.h"
+#include "imgSoundLoad.h"
+#include <math.h>
+
+// enemyPat_brazilianWax.cpp
 // 弾幕：剥離！ブラジリアンワックス
 
 // ワックスの帯を「塗る -> 貼り付ける -> 一気に剥がす -> 飛散」させる。

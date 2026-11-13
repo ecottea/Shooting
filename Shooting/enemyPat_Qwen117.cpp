@@ -1,4 +1,9 @@
-﻿// 弾幕：バルーン・クラスター・ブレイク（風船の浮遊・破裂・ばら撒き）
+﻿#include "DxLib.h"
+#include "gv.h"
+#include "imgSoundLoad.h"
+#include <math.h>
+
+// 弾幕：バルーン・クラスター・ブレイク（風船の浮遊・破裂・ばら撒き）
 static void ShotBalloon(sEnemyShotSet* pEnemyShotSet)
 {
     // param_i[0] で状態管理: 0 = 浮遊中の風船, 1 = 破裂後のばら撒き

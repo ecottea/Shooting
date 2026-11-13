@@ -1,6 +1,10 @@
 ﻿#include <cmath>
 #include "DxLib.h"
 #include "gv.h"
+#include "imgSoundLoad.h"
+#include <math.h>
+
+
 
 // enemyPat_sampleForAI.cpp で使用できる既存素材のうち、
 // 万華鏡の反射面・花弁・光点を表現しやすいものを使用する。

@@ -1,4 +1,9 @@
-﻿// enemyPat_JuusouMisshuuJin.cpp
+﻿#include "DxLib.h"
+#include "gv.h"
+#include "imgSoundLoad.h"
+#include <math.h>
+
+// enemyPat_JuusouMisshuuJin.cpp
 // 「重装密集陣」— ファランクス(重装歩兵の密集陣形)をモチーフにした4フェーズ弾幕
 // 専用素材は使わず、既存の中楕円弾/大玉/短レーザーの組み合わせで
 // 「盾の壁」と「槍衾」を表現する。

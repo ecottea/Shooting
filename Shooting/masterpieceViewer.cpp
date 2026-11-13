@@ -57,7 +57,7 @@ std::vector<MasterpieceEntry> masterpieceList = {
 };
 const char* g_masterpieceComment = nullptr;
 
-extern std::vector<std::pair<double, double>>& GetOffsets();
+//extern std::vector<std::pair<double, double>>& GetOffsets();
 
 
 // ゲームループの本体部分を関数化（既存の WinMain の中身をほぼコピー）
@@ -78,7 +78,7 @@ int masterpieceMain() {
     enemyShotSetHead.prev = &enemyShotSetHead;
     enemyShotSetHead.next = &enemyShotSetHead;
 
-    GetOffsets();
+    //GetOffsets(); // たぶん文字弾幕用だったと思う
 
     // 傑作選リストの現在位置
     size_t masterpieceIndex = 0;

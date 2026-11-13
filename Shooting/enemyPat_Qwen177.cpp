@@ -1,4 +1,9 @@
-﻿#include "gv.h"
+﻿#include "DxLib.h"
+#include "gv.h"
+#include "imgSoundLoad.h"
+#include <math.h>
+
+#include "gv.h"
 #include <cmath>
 
 // ============================================================

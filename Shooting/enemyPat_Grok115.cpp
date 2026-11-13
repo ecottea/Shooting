@@ -1,4 +1,9 @@
-﻿// EnemyPat_Inbachi_Grok.cpp
+﻿#include "DxLib.h"
+#include "gv.h"
+#include "imgSoundLoad.h"
+#include <math.h>
+
+// EnemyPat_Inbachi_Grok.cpp
 // 陰蜂風弾幕：陰の結晶輪・絶望交差
 // 使える素材を抜粋して使用
 

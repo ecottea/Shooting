@@ -1,4 +1,9 @@
-﻿// enemyPat_ShuuuRaisen.cpp
+﻿#include "DxLib.h"
+#include "gv.h"
+#include "imgSoundLoad.h"
+#include <math.h>
+
+// enemyPat_ShuuuRaisen.cpp
 // 驟雨雷閃 -雨下のかみなり-
 // 雨の中を稲妻が走る様子をモチーフにした無限ループパターン。
 // 専用素材はないため、小玉(雨)・中玉(雷雲)・短レーザー(稲妻)・菱形弾(着弾スパーク)・銃弾(自機狙い)の

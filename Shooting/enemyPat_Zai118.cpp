@@ -1,4 +1,9 @@
-﻿#include "gv.h"
+﻿#include "DxLib.h"
+#include "gv.h"
+#include "imgSoundLoad.h"
+#include <math.h>
+
+#include "gv.h"
 
 // ============================================================
 //  弾幕:竹やぶ焼けた 〜夜更けの竹林火災〜

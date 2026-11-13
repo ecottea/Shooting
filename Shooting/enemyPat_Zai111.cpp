@@ -1,4 +1,9 @@
-﻿// enemyPat_tmp.cpp
+﻿#include "DxLib.h"
+#include "gv.h"
+#include "imgSoundLoad.h"
+#include <math.h>
+
+// enemyPat_tmp.cpp
 // 弾幕パターン:「ケント・オーチャード」
 //  ケントの花(開花→散華→種まき)とリンゴ(落下・バウンド・破裂)が交互に襲う弾幕
 //

@@ -1,4 +1,9 @@
-﻿// enemyPat_nagewa.cpp
+﻿#include "DxLib.h"
+#include "gv.h"
+#include "imgSoundLoad.h"
+#include <math.h>
+
+// enemyPat_nagewa.cpp
 
 // 輪投げの「輪」を構成する弾幕
 // 1つの sEnemyShotSet が1本の輪を担当し、円周上の弾を絶対座標で配置する。

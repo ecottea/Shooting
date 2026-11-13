@@ -1,4 +1,9 @@
-﻿// enemyPat_ringToss.cpp
+﻿#include "DxLib.h"
+#include "gv.h"
+#include "imgSoundLoad.h"
+#include <math.h>
+
+// enemyPat_ringToss.cpp
 // 弾幕：輪投げ「スピニング・リング・トス」
 //
 // 画面内に杭（大玉）を3本配置し、敵から輪状に並んだ小弾群を投げる。

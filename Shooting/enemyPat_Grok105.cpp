@@ -1,4 +1,9 @@
-﻿// enemyPat_Tmp.cpp
+﻿#include "DxLib.h"
+#include "gv.h"
+#include "imgSoundLoad.h"
+#include <math.h>
+
+// enemyPat_Tmp.cpp
 // スイカ割りをモチーフにした弾幕パターン
 // 使用素材：
 //   - 中玉・大玉（緑=皮、赤=果肉）

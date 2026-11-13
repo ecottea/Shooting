@@ -1,4 +1,9 @@
-﻿// 弾幕：禁忌「レーヴァテイン」
+﻿#include "DxLib.h"
+#include "gv.h"
+#include "imgSoundLoad.h"
+#include <math.h>
+
+// 弾幕：禁忌「レーヴァテイン」
 //
 // 赤色の短レーザーを連ねて1本の長いレーザーとして扱い、
 //   ・速めの平行移動

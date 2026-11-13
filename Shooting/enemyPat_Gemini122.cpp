@@ -1,4 +1,9 @@
-﻿#define DX_PI_2 (DX_PI / 2.0)
+﻿#include "DxLib.h"
+#include "gv.h"
+#include "imgSoundLoad.h"
+#include <math.h>
+
+#define DX_PI_2 (DX_PI / 2.0)
 
 // 弾幕：ゴルトンボード・ディフュージョン（釘も敵弾で表現）
 static void ShotGaltonBoard(sEnemyShotSet* pEnemyShotSet)

@@ -1,4 +1,9 @@
-﻿// enemyPat_Tmp.cpp
+﻿#include "DxLib.h"
+#include "gv.h"
+#include "imgSoundLoad.h"
+#include <math.h>
+
+// enemyPat_Tmp.cpp
 // ブラジリアンワックスをモチーフにした弾幕パターン
 // 細い短レーザー = 毛
 // 中玉 = ワックス

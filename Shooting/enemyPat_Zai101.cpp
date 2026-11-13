@@ -1,4 +1,9 @@
-﻿// enemyPat_phalanx.cpp
+﻿#include "DxLib.h"
+#include "gv.h"
+#include "imgSoundLoad.h"
+#include <math.h>
+
+// enemyPat_phalanx.cpp
 //
 // 弾幕「ファランクスの槍壁」
 //  ・盾(壁)   : 短レーザー(白)   … ゆっくり進軍する3行の壁(2列だけ隙間がある)

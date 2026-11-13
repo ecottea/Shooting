@@ -1,4 +1,9 @@
-﻿// enemyPat_Tmp.cpp
+﻿#include "DxLib.h"
+#include "gv.h"
+#include "imgSoundLoad.h"
+#include <math.h>
+
+// enemyPat_Tmp.cpp
 // QRコードをモチーフにした弾幕パターン
 // 既存弾（小玉・中玉・大玉など）を組み合わせてファインダーパターン＋タイミング＋データ格子を表現
 // 弾の間隔を広めに取り、重なりを軽減

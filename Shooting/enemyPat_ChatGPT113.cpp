@@ -1,4 +1,9 @@
-﻿// enemyPat_SakuraComet.cpp
+﻿#include "DxLib.h"
+#include "gv.h"
+#include "imgSoundLoad.h"
+#include <math.h>
+
+// enemyPat_SakuraComet.cpp
 //
 // 弾幕：桜と彗星
 // - Boss 1 : マゼンタの桜弾幕

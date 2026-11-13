@@ -1,4 +1,9 @@
-﻿// enemyPat_Tmp.cpp
+﻿#include "DxLib.h"
+#include "gv.h"
+#include "imgSoundLoad.h"
+#include <math.h>
+
+// enemyPat_Tmp.cpp
 // 輪投げモチーフ弾幕：リング状に配置した弾が拡大しながらプレイヤー方向へ飛来する
 
 #include "gv.h"  // 必要に応じてインクルードパスを調整してください

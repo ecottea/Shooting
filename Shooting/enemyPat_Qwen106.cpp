@@ -1,4 +1,9 @@
-﻿// EnemyPat_Ikaruga_Qwen.cpp
+﻿#include "DxLib.h"
+#include "gv.h"
+#include "imgSoundLoad.h"
+#include <math.h>
+
+// EnemyPat_Ikaruga_Qwen.cpp
 // 斑鳩のような弾幕を実装した敵パターン関数
 
 // ============================================================

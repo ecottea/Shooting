@@ -1,4 +1,9 @@
-﻿// enemyPat_IkarugaDual.cpp
+﻿#include "DxLib.h"
+#include "gv.h"
+#include "imgSoundLoad.h"
+#include <math.h>
+
+// enemyPat_IkarugaDual.cpp
 // 斑鳩風：赤のボスと青のボスが別々の属性弾幕を撃ち、
 // 自機を囲む属性リングが対応する色の敵弾だけを消滅させる。
 

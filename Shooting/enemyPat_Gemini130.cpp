@@ -1,4 +1,9 @@
-﻿// enemyPat_pitchDrop.cpp
+﻿#include "DxLib.h"
+#include "gv.h"
+#include "imgSoundLoad.h"
+#include <math.h>
+
+// enemyPat_pitchDrop.cpp
 // 弾幕パターン：【粘性過多】ピッチ・ドロップ
 
 // ------------------------------------------------------------

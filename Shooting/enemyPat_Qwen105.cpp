@@ -1,4 +1,9 @@
-﻿// enemyPat_watermelon.cpp
+﻿#include "DxLib.h"
+#include "gv.h"
+#include "imgSoundLoad.h"
+#include <math.h>
+
+// enemyPat_watermelon.cpp
 // スイカ割りをモチーフにした弾幕パターン
 
 #include "gv.h" // 構造体や定数の定義が含まれていると仮定

@@ -1,4 +1,9 @@
-﻿// enemyPat_KaitenBouNuke.cpp
+﻿#include "DxLib.h"
+#include "gv.h"
+#include "imgSoundLoad.h"
+#include <math.h>
+
+// enemyPat_KaitenBouNuke.cpp
 //
 // 回転棒抜け-くるくるくるりん- : GBA「くるくるくるりん」の基本ギミック
 // (回転する棒を狭い隙間へぶつからずに通し抜けるゲーム性)をモチーフにした

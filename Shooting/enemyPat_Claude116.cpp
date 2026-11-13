@@ -1,4 +1,9 @@
-﻿// enemyPat_WilsonCloudChamber.cpp
+﻿#include "DxLib.h"
+#include "gv.h"
+#include "imgSoundLoad.h"
+#include <math.h>
+
+// enemyPat_WilsonCloudChamber.cpp
 // ウィルソンの霧箱(Wilson Cloud Chamber)モチーフ弾幕
 //
 // 過飽和蒸気中を荷電粒子が通過すると、電離した経路に沿って水滴が

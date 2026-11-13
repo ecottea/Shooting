@@ -1,4 +1,9 @@
-﻿// enemyPat_rose.cpp
+﻿#include "DxLib.h"
+#include "gv.h"
+#include "imgSoundLoad.h"
+#include <math.h>
+
+// enemyPat_rose.cpp
 //
 // バラ曲線をモチーフにした弾幕パターン
 // 薔薇符「五瓣輪舞 -Pentagram Rose-」

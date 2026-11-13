@@ -1,4 +1,9 @@
-﻿// enemyPat_Tmp_maze.cpp
+﻿#include "DxLib.h"
+#include "gv.h"
+#include "imgSoundLoad.h"
+#include <math.h>
+
+// enemyPat_Tmp_maze.cpp
 // 速度0の敵弾で作る格子状迷路ステージ
 // 自機:左上固定 / 敵(ボス):右下固定 / 迷路を抜くまでボスに攻撃できない
 

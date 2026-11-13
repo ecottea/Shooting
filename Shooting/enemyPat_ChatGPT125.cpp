@@ -1,4 +1,9 @@
-﻿// 南京玉すだれ：複数の弾列を「すだれ」に見立て、伸長・屈曲・交差・収束させる。
+﻿#include "DxLib.h"
+#include "gv.h"
+#include "imgSoundLoad.h"
+#include <math.h>
+
+// 南京玉すだれ：複数の弾列を「すだれ」に見立て、伸長・屈曲・交差・収束させる。
 static void ShotNanjinTamasudare(sEnemyShotSet* pEnemyShotSet)
 {
     sEnemyShot* pEnemyShot;

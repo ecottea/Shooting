@@ -1,4 +1,9 @@
-﻿// 弾幕：カレイドスコープ・ヘキサゴン（万華鏡風6回対称弾幕）
+﻿#include "DxLib.h"
+#include "gv.h"
+#include "imgSoundLoad.h"
+#include <math.h>
+
+// 弾幕：カレイドスコープ・ヘキサゴン（万華鏡風6回対称弾幕）
 static void ShotKaleidoscopeHexagon(sEnemyShotSet* pEnemyShotSet)
 {
     sEnemyShot* pEnemyShot;

@@ -1,4 +1,9 @@
-﻿// enemyPat_QRCodeScan.cpp
+﻿#include "DxLib.h"
+#include "gv.h"
+#include "imgSoundLoad.h"
+#include <math.h>
+
+// enemyPat_QRCodeScan.cpp
 
 #include "gv.h"
 #include <cmath>
