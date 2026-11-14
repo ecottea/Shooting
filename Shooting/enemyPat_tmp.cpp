@@ -3,168 +3,335 @@
 #include "imgSoundLoad.h"
 #include <math.h>
 
-// 弾幕：ナックルボール（漂う縫い目）
-static void ShotKnuckleBall(sEnemyShotSet* pEnemyShotSet)
+// ============================================================
+//  テトリス用定数定義
+// ============================================================
+#define FIELD_W 12
+#define FIELD_H 22
+#define BLOCK_SIZE 14.0  // 中玉の直径 (半径7.0 x 2)
+#define OFFSET_X 170.0   // 画面中央に寄せるためのXオフセット
+#define OFFSET_Y 60.0    // 画面中央に寄せるためのYオフセット
+
+#define PLAY_X_MIN 1
+#define PLAY_X_MAX 10
+#define PLAY_Y_MIN 1
+#define PLAY_Y_MAX 20
+
+// ミノの定義 (7種類 * 4回転)
+// 各ブロックは {x, y} の相対座標 (4x4グリッド内)
+// 色インデックス: 0:赤, 1:黄, 2:緑, 3:シアン, 4:青, 5:マゼンタ, 6:白, 7:黒, 8:橙
+const int MINO_BLOCKS[7][4][4][2] = {
+    // I (シアン: 3)
+    { {{0,1}, {1,1}, {2,1}, {3,1}}, {{2,0}, {2,1}, {2,2}, {2,3}}, {{0,2}, {1,2}, {2,2}, {3,2}}, {{1,0}, {1,1}, {1,2}, {1,3}} },
+    // O (黄: 1)
+    { {{1,0}, {2,0}, {1,1}, {2,1}}, {{1,0}, {2,0}, {1,1}, {2,1}}, {{1,0}, {2,0}, {1,1}, {2,1}}, {{1,0}, {2,0}, {1,1}, {2,1}} },
+    // T (マゼンタ: 5)
+    { {{1,0}, {0,1}, {1,1}, {2,1}}, {{1,0}, {1,1}, {2,1}, {1,2}}, {{0,1}, {1,1}, {2,1}, {1,2}}, {{1,0}, {0,1}, {1,1}, {1,2}} },
+    // S (緑: 2)
+    { {{1,0}, {2,0}, {0,1}, {1,1}}, {{1,0}, {1,1}, {2,1}, {2,2}}, {{1,1}, {2,1}, {0,2}, {1,2}}, {{0,0}, {0,1}, {1,1}, {1,2}} },
+    // Z (赤: 0)
+    { {{0,0}, {1,0}, {1,1}, {2,1}}, {{2,0}, {1,1}, {2,1}, {1,2}}, {{0,1}, {1,1}, {1,2}, {2,2}}, {{1,0}, {0,1}, {1,1}, {0,2}} },
+    // J (青: 4)
+    { {{0,0}, {0,1}, {1,1}, {2,1}}, {{1,0}, {2,0}, {1,1}, {1,2}}, {{0,1}, {1,1}, {2,1}, {2,2}}, {{1,0}, {1,1}, {0,2}, {1,2}} },
+    // L (橙: 8)
+    { {{2,0}, {0,1}, {1,1}, {2,1}}, {{1,0}, {1,1}, {1,2}, {2,2}}, {{0,1}, {1,1}, {2,1}, {0,2}}, {{0,0}, {1,0}, {1,1}, {1,2}} }
+};
+const int MINO_COLORS[7] = { 3, 1, 5, 2, 0, 4, 8 };
+
+// ============================================================
+//  テトリス用弾セットパターン関数
+// ============================================================
+static void TetrisPattern(sEnemyShotSet* pEnemyShotSet)
 {
-    if (pEnemyShotSet->count == 0) {
-        // 発射予告・効果音
-        if (CheckSoundMem(sound_enemyShot_medium)) StopSoundMem(sound_enemyShot_medium);
-        PlaySoundMem(sound_enemyShot_medium, DX_PLAYTYPE_BACK);
-
-        // ---------------------------------------------------------
-        // 1. 親弾（ナックルボール本体）の生成
-        // ---------------------------------------------------------
-        sEnemyShot* pParent = new sEnemyShot;
-        pParent->x = pEnemyShotSet->x;
-        pParent->y = pEnemyShotSet->y;
-        pParent->muki = pEnemyShotSet->muki;
-        pParent->speed = 0.5+ pEnemyShotSet->param_i[15]*0.5; // 初速は遅め（フォークのような滞空感）
-        pParent->kind = img_enemyShotMediumBall[6]; // 白・中玉
-        pParent->param_i[0] = 1; // 親弾識別フラグ
-
-        // 速度ベクトルを param_d に保存して、以降の揺れ計算に使用する
-        pParent->param_d[0] = cos(pEnemyShotSet->muki) * pParent->speed;
-        pParent->param_d[1] = sin(pEnemyShotSet->muki) * pParent->speed;
-
-        // リストに追加
-        pParent->prev = pEnemyShotSet->pEnemyShotHead->prev;
-        pParent->next = pEnemyShotSet->pEnemyShotHead;
-        pEnemyShotSet->pEnemyShotHead->prev->next = pParent;
-        pEnemyShotSet->pEnemyShotHead->prev = pParent;
-
-        // ---------------------------------------------------------
-        // 2. 子弾（縫い目）の生成
-        // ---------------------------------------------------------
-        for (int i = 0; i < 3; i++) {
-            sEnemyShot* pChild = new sEnemyShot;
-            pChild->kind = img_enemyShotSmallBall[0]; // 赤・小玉
-            pChild->param_i[0] = 0; // 子弾識別フラグ
-
-            // 初期配置：進行方向に対して「左(-90度)」「正面(0度)」「右(+90度)」のCの字配置
-            double base_angle = pEnemyShotSet->muki + (-DX_PI / 2.0) + (DX_PI / 2.0) * (double)i;
-            pChild->param_d[0] = 10.0;   // 親弾からの距離
-            pChild->param_d[1] = base_angle; // 現在の角度
-
-            // 回転速度：不規則にするためランダムな速さと向きを与える
-            // GetRand(10) は 0〜10 を返す -> 0.03 〜 0.13 の範囲
-            double rot_speed = 0.03 + GetRand(10) / 100.0;
-            if (GetRand(1) == 0) {
-                rot_speed *= -1.0; // 50%の確率で逆回転
-            }
-            pChild->param_d[2] = rot_speed;
-
-            // リストに追加
-            pChild->prev = pEnemyShotSet->pEnemyShotHead->prev;
-            pChild->next = pEnemyShotSet->pEnemyShotHead;
-            pEnemyShotSet->pEnemyShotHead->prev->next = pChild;
-            pEnemyShotSet->pEnemyShotHead->prev = pChild;
-        }
-    }
-
-    // ---------------------------------------------------------
-    // 3. 弾の更新処理
-    // ---------------------------------------------------------
-    sEnemyShot* pParent = nullptr;
-    sEnemyShot* pShot = pEnemyShotSet->pEnemyShotHead->next;
-
-    // まず親弾を探す（param_i[0] == 1 のもの）
-    while (pShot != pEnemyShotSet->pEnemyShotHead) {
-        if (pShot->param_i[0] == 1) {
-            pParent = pShot;
-            break;
-        }
-        pShot = pShot->next;
-    }
-
-    // 親弾の更新（ナックル揺れ）
-    if (pParent != nullptr) {
-        double current_speed = sqrt(pParent->param_d[0] * pParent->param_d[0] + pParent->param_d[1] * pParent->param_d[1]);
-
-        if (current_speed > 0.1) {
-            // 進行方向の単位ベクトル
-            double nx = pParent->param_d[0] / current_speed;
-            double ny = pParent->param_d[1] / current_speed;
-
-            // ランダムな横揺れを与える (GetRand(4)は0〜4を返すので、-2 〜 2 になる)
-            double force = (GetRand(4) - 2) / 25.0;
-
-            // 垂直方向に力を加えて軌道をずらす
-            pParent->param_d[0] += -ny * force;
-            pParent->param_d[1] += nx * force;
-        }
-
-        // 速度が低下しすぎて画面に届かなくならないよう、最低速度を補正
-        current_speed = sqrt(pParent->param_d[0] * pParent->param_d[0] + pParent->param_d[1] * pParent->param_d[1]);
-        if (current_speed < 1.0) {
-            double scale = 1.0 / current_speed;
-            pParent->param_d[0] *= scale;
-            pParent->param_d[1] *= scale;
-            current_speed = 1.0;
-        }
-
-        pParent->x += pParent->param_d[0];
-        pParent->y += pParent->param_d[1];
-        pParent->muki = atan2(pParent->param_d[1], pParent->param_d[0]);
-        pParent->speed = current_speed;
-    }
-
-    // 子弾の更新（親弾の周りを回転）
-    pShot = pEnemyShotSet->pEnemyShotHead->next;
-    while (pShot != pEnemyShotSet->pEnemyShotHead) {
-        if (pShot->param_i[0] == 0 && pParent != nullptr) {
-            // 角度を更新
-            pShot->param_d[1] += pShot->param_d[2];
-
-            // 親弾を基準に相対座標を計算
-            pShot->x = pParent->x + cos(pShot->param_d[1]) * pShot->param_d[0];
-            pShot->y = pParent->y + sin(pShot->param_d[1]) * pShot->param_d[0];
-
-            // 見た目の向き（回転の接線方向に見えるとそれっぽい）
-            pShot->muki = pShot->param_d[1] + DX_PI / 2.0;
-            pShot->speed = 0.0; // 相対座標で管理するため絶対速度は0扱い
-        }
-        pShot = pShot->next;
-    }
+    // テトリスの弾は EnemyPat_Tmp 側で座標を直接制御しているため、
+    // ここでは特に移動処理は行わない（speed=0.0 を設定済み）。
 }
 
-// 敵本体のパターン
+// ============================================================
+//  敵パターン関数：テトリス
+// ============================================================
 void EnemyPat_Tmp()
 {
-    static int muki;
-    static int shot_count;
+    static int field[FIELD_W][FIELD_H];
+    static sEnemyShot* fieldShot[FIELD_W][FIELD_H];
+    static sEnemyShot* currentShots[4];
+
+    static int currentMinoType;
+    static int currentMinoRot;
+    static int currentMinoX;
+    static int currentMinoY;
+    static int dropTimer;
+
+    // 自機の移動方向復元用
+    static double prev_px = -1.0;
+    static double prev_py = -1.0;
+    static int move_lock = 0;
+
+    // テトリス専用の弾セット（描画リストに登録するために必要）
+    static sEnemyShotSet* tetrisShotSet = nullptr;
+
+    // 衝突判定ヘルパー
+    auto isValid = [&](int mx, int my, int rot, int type) {
+        for (int i = 0; i < 4; i++) {
+            int bx = mx + MINO_BLOCKS[type][rot][i][0];
+            int by = my + MINO_BLOCKS[type][rot][i][1];
+            if (bx < 0 || bx >= FIELD_W || by < 0 || by >= FIELD_H) return false;
+            if (field[bx][by] != 0) return false;
+        }
+        return true;
+    };
+
+    // 弾をテトリス用のリストに追加するヘルパー
+    auto addShotToList = [&](sEnemyShot* shot) {
+        shot->prev = tetrisShotSet->pEnemyShotHead->prev;
+        shot->next = tetrisShotSet->pEnemyShotHead;
+        tetrisShotSet->pEnemyShotHead->prev->next = shot;
+        tetrisShotSet->pEnemyShotHead->prev = shot;
+    };
+
+    // 弾をリストから削除するヘルパー
+    auto removeShotFromList = [&](sEnemyShot* shot) {
+        shot->prev->next = shot->next;
+        shot->next->prev = shot->prev;
+    };
+
+    // 現在のミノの描画座標を更新するヘルパー
+    auto updateCurrentShots = [&]() {
+        for (int i = 0; i < 4; i++) {
+            int bx = currentMinoX + MINO_BLOCKS[currentMinoType][currentMinoRot][i][0];
+            int by = currentMinoY + MINO_BLOCKS[currentMinoType][currentMinoRot][i][1];
+            currentShots[i]->x = OFFSET_X + bx * BLOCK_SIZE;
+            currentShots[i]->y = OFFSET_Y + by * BLOCK_SIZE;
+        }
+    };
+
+    // 新しいミノを生成するヘルパー
+    auto spawnMino = [&]() {
+        currentMinoType = GetRand(6); // 0以上6以下 (7種類)
+        currentMinoRot = 0;
+        currentMinoX = 4;
+        currentMinoY = 0;
+
+        for (int i = 0; i < 4; i++) {
+            if (!currentShots[i]) {
+                currentShots[i] = new sEnemyShot;
+                currentShots[i]->speed = 0.0;
+                currentShots[i]->muki = 0.0;
+                addShotToList(currentShots[i]); // リストに登録
+            }
+            currentShots[i]->kind = img_enemyShotMediumBall[MINO_COLORS[currentMinoType]];
+        }
+        updateCurrentShots();
+    };
 
     if (count == 1) {
-        // ゲーム画面は 480x480
+        // 敵本体は画面外上部に隠す
         enemy.x = 240.0;
-        enemy.y = 40.0;
-        enemy.maxHp = enemy.hp = 200; // 200から変更しないこと
-        muki = 1;
-        shot_count = 0;
+        enemy.y = -100.0;
+        enemy.maxHp = enemy.hp = 1000;
+
+        // 状態初期化
+        prev_px = -1.0;
+        prev_py = -1.0;
+        move_lock = 0;
+
+        // フィールド初期化
+        for (int y = 0; y < FIELD_H; y++) {
+            for (int x = 0; x < FIELD_W; x++) {
+                field[x][y] = 0;
+                fieldShot[x][y] = nullptr;
+            }
+        }
+
+        // テトリス専用の弾セットを作成し、メインのリストに接続
+        tetrisShotSet = new sEnemyShotSet;
+        tetrisShotSet->count = 0;
+        tetrisShotSet->patternFunc = TetrisPattern; // 関数ポインタを正しく代入
+
+        tetrisShotSet->pEnemyShotHead = new sEnemyShot;
+        tetrisShotSet->pEnemyShotHead->prev = tetrisShotSet->pEnemyShotHead;
+        tetrisShotSet->pEnemyShotHead->next = tetrisShotSet->pEnemyShotHead;
+
+        tetrisShotSet->prev = enemyShotSetHead.prev;
+        tetrisShotSet->next = &enemyShotSetHead;
+        enemyShotSetHead.prev->next = tetrisShotSet;
+        enemyShotSetHead.prev = tetrisShotSet;
+
+        // 壁と床の生成 (種類:8 は壁としてマーク)
+        auto createWallShot = [&](int x, int y) {
+            sEnemyShot* shot = new sEnemyShot;
+            shot->x = OFFSET_X + x * BLOCK_SIZE;
+            shot->y = OFFSET_Y + y * BLOCK_SIZE;
+            shot->kind = img_enemyShotMediumBall[6]; // 白
+            shot->muki = 0.0;
+            shot->speed = 0.0;
+            addShotToList(shot); // リストに登録
+
+            fieldShot[x][y] = shot;
+            field[x][y] = 8;
+        };
+
+        for (int y = 0; y < FIELD_H; y++) {
+            createWallShot(0, y);   // 左壁
+            createWallShot(11, y);  // 右壁
+        }
+        for (int x = 0; x < FIELD_W; x++) {
+            createWallShot(x, 21);  // 床
+        }
+
+        // 初期ミノ生成
+        for (int i = 0; i < 4; i++) currentShots[i] = nullptr;
+        spawnMino();
+        dropTimer = 0;
     }
     else {
-        // 敵本体の移動（左右にゆっくり往復）
-        enemy.x += 0.98 * (double)muki;
-        if (count % 120 == 60) muki *= -1;
-    }
+        // 自機の移動量からキーの入力状態を復元
+        if (prev_px < 0.0) {
+            prev_px = player.x;
+            prev_py = player.y;
+        }
 
-    // 60フレーム(約1秒)ごとに弾幕セットを生成
-    if (count % 60 == 1) for(int i=0;i<7;i++){
-        sEnemyShotSet* pEnemyShotSet = new sEnemyShotSet;
-        pEnemyShotSet->count = 0;
-        pEnemyShotSet->patternFunc = ShotKnuckleBall;
-        pEnemyShotSet->x = enemy.x;
-        pEnemyShotSet->y = enemy.y + 10.0;
-        pEnemyShotSet->muki = atan2(player.y - pEnemyShotSet->y, player.x - pEnemyShotSet->x);
-        pEnemyShotSet->kind = shot_count++;
-        pEnemyShotSet->param_i[15] = i;
+        double dx = player.x - prev_px;
+        double dy = player.y - prev_py;
 
-        pEnemyShotSet->pEnemyShotHead = new sEnemyShot;
-        pEnemyShotSet->pEnemyShotHead->prev = pEnemyShotSet->pEnemyShotHead;
-        pEnemyShotSet->pEnemyShotHead->next = pEnemyShotSet->pEnemyShotHead;
+        if (move_lock > 0) {
+            move_lock--;
+        }
 
-        pEnemyShotSet->prev = enemyShotSetHead.prev;
-        pEnemyShotSet->next = &enemyShotSetHead;
-        enemyShotSetHead.prev->next = pEnemyShotSet;
-        enemyShotSetHead.prev = pEnemyShotSet;
+        // 自機が一定以上移動した場合に操作として検知
+        if (move_lock == 0 && (fabs(dx) > 1.0 || fabs(dy) > 1.0)) {
+            if (fabs(dx) > fabs(dy)) {
+                if (dx < 0) {
+                    // 左移動
+                    if (isValid(currentMinoX - 1, currentMinoY, currentMinoRot, currentMinoType)) {
+                        currentMinoX--;
+                        updateCurrentShots();
+                    }
+                    move_lock = 8; // クールダウン
+                }
+                else {
+                    // 右移動
+                    if (isValid(currentMinoX + 1, currentMinoY, currentMinoRot, currentMinoType)) {
+                        currentMinoX++;
+                        updateCurrentShots();
+                    }
+                    move_lock = 8;
+                }
+            }
+            else {
+                if (dy > 0) {
+                    // 下移動
+                    if (isValid(currentMinoX, currentMinoY + 1, currentMinoRot, currentMinoType)) {
+                        currentMinoY++;
+                        updateCurrentShots();
+                    }
+                    move_lock = 8;
+                }
+                else {
+                    // 上移動 (回転)
+                    int nextRot = (currentMinoRot + 1) % 4;
+                    if (isValid(currentMinoX, currentMinoY, nextRot, currentMinoType)) {
+                        currentMinoRot = nextRot;
+                        updateCurrentShots();
+                    }
+                    move_lock = 12;
+                }
+            }
+        }
+
+        prev_px = player.x;
+        prev_py = player.y;
+
+        // 自然落下処理
+        dropTimer++;
+        if (dropTimer > 30) { // 30フレーム(約0.5秒)で1マス落下
+            dropTimer = 0;
+            if (isValid(currentMinoX, currentMinoY + 1, currentMinoRot, currentMinoType)) {
+                currentMinoY++;
+                updateCurrentShots();
+            }
+            else {
+                // 移動できなくなったらフィールドに固定
+                for (int i = 0; i < 4; i++) {
+                    int bx = currentMinoX + MINO_BLOCKS[currentMinoType][currentMinoRot][i][0];
+                    int by = currentMinoY + MINO_BLOCKS[currentMinoType][currentMinoRot][i][1];
+                    if (bx >= 0 && bx < FIELD_W && by >= 0 && by < FIELD_H) {
+                        field[bx][by] = currentMinoType + 1;
+                        fieldShot[bx][by] = currentShots[i];
+                        currentShots[i] = nullptr; // リストからは外さない（盤面の一部として残る）
+                    }
+                }
+
+                // ライン消去チェック
+                int cleared_lines = 0;
+                for (int y = PLAY_Y_MAX; y >= PLAY_Y_MIN; y--) {
+                    bool isFull = true;
+                    for (int x = PLAY_X_MIN; x <= PLAY_X_MAX; x++) {
+                        if (field[x][y] == 0) {
+                            isFull = false;
+                            break;
+                        }
+                    }
+
+                    if (isFull) {
+                        cleared_lines++;
+
+                        // 行の消去
+                        for (int x = PLAY_X_MIN; x <= PLAY_X_MAX; x++) {
+                            if (fieldShot[x][y]) {
+                                removeShotFromList(fieldShot[x][y]); // リストから削除
+                                delete fieldShot[x][y];              // プールに返却
+                                fieldShot[x][y] = nullptr;
+                            }
+                            field[x][y] = 0;
+                        }
+
+                        // 上の行を1つ落とす
+                        for (int yy = y; yy > PLAY_Y_MIN; yy--) {
+                            for (int x = PLAY_X_MIN; x <= PLAY_X_MAX; x++) {
+                                field[x][yy] = field[x][yy - 1];
+                                fieldShot[x][yy] = fieldShot[x][yy - 1];
+                                if (fieldShot[x][yy]) {
+                                    fieldShot[x][yy]->y += BLOCK_SIZE; // 描画座標も更新
+                                }
+                            }
+                        }
+
+                        // 最上段をクリア
+                        for (int x = PLAY_X_MIN; x <= PLAY_X_MAX; x++) {
+                            field[x][PLAY_Y_MIN] = 0;
+                            fieldShot[x][PLAY_Y_MIN] = nullptr;
+                        }
+
+                        y++; // 落ちてきた行がさらに揃っている可能性があるので再チェック
+                    }
+                }
+
+                // ボスへのダメージ計算: 100 * n * (n + 1) / 2
+                if (cleared_lines > 0) {
+                    int damage = 100 * cleared_lines * (cleared_lines + 1) / 2;
+                    enemy.hp -= damage;
+                    if (enemy.hp < 0) enemy.hp = 0;
+                }
+
+                // 新しいミノを生成
+                spawnMino();
+
+                // 生成直後に衝突する場合はゲームオーバー（ここではフィールドをリセットして続行）
+                if (!isValid(currentMinoX, currentMinoY, currentMinoRot, currentMinoType)) {
+                    for (int y = PLAY_Y_MIN; y <= PLAY_Y_MAX; y++) {
+                        for (int x = PLAY_X_MIN; x <= PLAY_X_MAX; x++) {
+                            if (fieldShot[x][y]) {
+                                removeShotFromList(fieldShot[x][y]);
+                                delete fieldShot[x][y];
+                                fieldShot[x][y] = nullptr;
+                            }
+                            field[x][y] = 0;
+                        }
+                    }
+                    spawnMino();
+                }
+            }
+        }
     }
 }

@@ -1503,7 +1503,6 @@ extern void EnemyPat_ImperishableShooting_Claude();
 extern void EnemyPat_ImperishableShooting_Qwen();
 extern void EnemyPat_ImperishableShooting_MetaAI();
 extern void EnemyPat_ImperishableShooting_Zai();
-*/
 extern void EnemyPat_KnuckleBall_DeepSeek();
 extern void EnemyPat_KnuckleBall_ChatGPT();
 extern void EnemyPat_KnuckleBall_Gemini();
@@ -1512,3 +1511,12 @@ extern void EnemyPat_KnuckleBall_Claude();
 extern void EnemyPat_KnuckleBall_Qwen();
 extern void EnemyPat_KnuckleBall_MetaAI();
 extern void EnemyPat_KnuckleBall_Zai();
+*/
+extern void EnemyPat_Tetris_DeepSeek();
+extern void EnemyPat_Tetris_ChatGPT();
+extern void EnemyPat_Tetris_Gemini();
+extern void EnemyPat_Tetris_Grok();
+extern void EnemyPat_Tetris_Claude();
+extern void EnemyPat_Tetris_Qwen();
+extern void EnemyPat_Tetris_MetaAI();
+extern void EnemyPat_Tetris_Zai();
