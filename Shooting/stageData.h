@@ -1511,7 +1511,6 @@ extern void EnemyPat_KnuckleBall_Claude();
 extern void EnemyPat_KnuckleBall_Qwen();
 extern void EnemyPat_KnuckleBall_MetaAI();
 extern void EnemyPat_KnuckleBall_Zai();
-*/
 extern void EnemyPat_Tetris_DeepSeek();
 extern void EnemyPat_Tetris_ChatGPT();
 extern void EnemyPat_Tetris_Gemini();
@@ -1520,3 +1519,12 @@ extern void EnemyPat_Tetris_Claude();
 extern void EnemyPat_Tetris_Qwen();
 extern void EnemyPat_Tetris_MetaAI();
 extern void EnemyPat_Tetris_Zai();
+*/
+extern void EnemyPat_SunakakeBaBa_DeepSeek();
+extern void EnemyPat_SunakakeBaBa_ChatGPT();
+extern void EnemyPat_SunakakeBaBa_Gemini();
+extern void EnemyPat_SunakakeBaBa_Grok();
+extern void EnemyPat_SunakakeBaBa_Claude();
+extern void EnemyPat_SunakakeBaBa_Qwen();
+extern void EnemyPat_SunakakeBaBa_MetaAI();
+extern void EnemyPat_SunakakeBaBa_Zai();
