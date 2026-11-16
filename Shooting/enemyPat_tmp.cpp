@@ -1,293 +1,259 @@
-﻿#include "DxLib.h"
+﻿// ============================================================
+//  珠符「五爪龍の珠」風弾幕
+//  敵本体: void EnemyPat_Tmp()
+//
+//  【基本パターンA】五芒星レーザー（長めの間隔で撃ち続ける）
+//   ・1辺約300の線分5本で五芒星を構成し、ボスの位置から自機狙いで撃つ
+//   ・5本の線分が広角5way（星の5方向）として放射状に配置される
+//   ・線分1本 = 短レーザー(64x4)を5個並べて実現（間隔59、4*59+64=300）
+//   ・五芒星の頂点5箇所には中玉を配置する
+//   ・iセット目のj番目の五芒星は (i+j)%2 の向きに自転する
+//   ・回転中に画面端で構成弾が消えて星が欠けるのを防ぐため margin は 240
+//
+//  【基本パターンB】小玉全方位弾（短めの間隔で撃ち続ける）
+//   ・ボスの位置から小玉20wayのリングを発射し、ボレーごとに角度をずらして渦状に
+//
+//  【使用素材】（enemyPat_sampleForAI.cpp の素材一覧から抜粋）
+//   ・弾種: 短レーザー（線分用）/ 中玉（頂点用）/ 小玉（全方位弾用）
+//           ※大玉・銃弾・鱗弾・菱形弾・中楕円弾は不使用
+//   ・色:   パターンAは黄(1)で統一（龍の珠＝金色）、パターンBは白(6)
+//   ・音:   sound_enemyShot_heavy（A）/ sound_enemyShot_light（B）
+//
+//  ※ count / pEnemyShotSet->count / pEnemyShot->count のインクリメントと
+//    画面外弾の消去はメインルーチンが行う前提で実装している
+// ============================================================
+
+#include "DxLib.h"
 #include "gv.h"
 #include "imgSoundLoad.h"
 #include <math.h>
 
-// ==========================================================================
-//  砂かけ婆モチーフ弾幕「砂隠し(すなかくれ)」
-// --------------------------------------------------------------------------
-//  【コンセプト】
-//    砂を撒いて視界を奪い(砂煙)、その煙の中から抜き撃つ ― 砂かけ婆の
-//    “ズルい”立ち回りを再現した1パターン。専用素材は使わず、
-//    既存弾を色替えして組み合わせるだけで表現している。
-//
-//  【使用素材の選定】(enemyPat_sampleForAI.cpp の素材一覧より抜粋)
-//    ・鱗弾(4.0x3.0) 黄[1] … 砂粒。細長い小弾が高密度で飛ぶと
-//      “砂のしぶき”に見える → WaveAの扇 / WaveBの抜き撃ち / WaveCの帳
-//    ・大玉(20.0x20.0) 橙[8] … 砂煙。最大の玉を8個つなげて“煙の帯”に見せる
-//      → WaveBの砂煙
-//    ・効果音: sound_enemyCharge   = 砂煙展開の予告音
-//              sound_enemyShot_medium = 砂かけ扇
-//              sound_enemyShot_heavy  = 砂煙の完成
-//              sound_enemyShot_light  = 抜き撃ちの予告(回避の手がかり)
-//              sound_enemyShot_extreme = 砂の帳
-//
-//  【1サイクル = 360フレーム】 phase = (count - 1) % 360
-//    phase   0 : WaveA「ひと撒き」 照準5way扇×4回(重力付きの放物線)
-//    phase  90 : WaveB「砂煙」     大玉8個の煙帯を展開 → 煙の中から照準抜き撃ち
-//    phase 210 : WaveC「砂の帳」   画面幅の鱗弾の壁×3列(隙間が左右に移動)
-//    phase 330 : フィナーレ        7wayの大扇ひと撒き
-//
-//  【仕様上の注意】
-//    ・count / pEnemyShotSet->count / pEnemyShot->count のインクリメントと、
-//      画面外に出た弾の消去はメインルーチンが行うので、ここでは一切行わない
-//      (margin も触らない)。
-//    ・GetRand(x) は 0 以上 x 以下の x+1 種類を返す。
-//      「n 個から1つ選ぶ」場合は GetRand(n - 1)、
-//      「範囲 min..max の実数」を作る場合は max-min を x に指定する。
-// ==========================================================================
+// ------------------------------------------------------------
+// 定数
+// ------------------------------------------------------------
+// パターンA（五芒星）
+static const int    PENTA_PER_SET = 5;     // 1セットで発射する五芒星の数
+static const int    PENTA_INTERVAL = 60;    // 五芒星の発射間隔（フレーム）
+static const int    PENTA_SET_INTERVAL = PENTA_PER_SET * PENTA_INTERVAL; // セット生成間隔(300)
+static const int    PENTA_LASER_NUM = 5;     // 線分1本あたりのレーザー数
+static const double PENTA_LASER_SPACING = 59.0;  // レーザーの配置間隔（4*59+64=300）
+static const double PENTA_HALF_LEN = 150.0; // 線分の半長（全体で約300）
+static const double PENTA_OMEGA = 0.04;  // 自転角速度（rad/フレーム）
+static const double PENTA_SPEED = 2.5;   // 五芒星全体の移動速度
 
-// 弾の役割タグ (sEnemyShot::param_i[0] に格納)
-enum ShotRole {
-    SHOT_ROLE_CLOUD = 0, // 砂煙(大玉・橙)
-    SHOT_ROLE_SNEAK = 1, // 煙の中からの抜き撃ち
-    SHOT_ROLE_CURTAIN = 2, // 砂の帳
-    SHOT_ROLE_SPRAY = 3, // 砂かけ扇(重力あり)
-};
+// パターンB（全方位弾）
+static const int    OMNI_INTERVAL = 30;      // 発射間隔（フレーム）
+static const int    OMNI_WAY = 20;      // 全方位弾のway数
+static const double OMNI_ANGLE_STEP = 0.1;     // ボレーごとにずらす角度（rad）
+static const double OMNI_SPEED_BASE = 2.3;     // 基本速度
 
-// 同名の効果音が鳴っていたら止めてから鳴らす(サンプルの作法に準拠)
-static void PlayShotSound(int handle)
+// 五芒星のジオメトリ:
+//   頂点5個は半径STAR_Rの円周上に72°間隔で並ぶ。
+//   弦（線分）kは頂点kと頂点k+2を結び、その中点は「頂点k+1の方向にSTAR_Dだけ進んだ位置」。
+//   よって各線分は、中点から線分方向に±150の範囲をレーザー5個で敷き詰めればよい。
+static const int    STAR_ARMS = 5;
+static const double STAR_R = PENTA_HALF_LEN / sin(DX_PI * 2.0 / STAR_ARMS); // 外接半径 ≈157.7
+static const double STAR_D = STAR_R * cos(DX_PI * 2.0 / STAR_ARMS);         // 弦の中点までの距離 ≈48.7
+
+// ------------------------------------------------------------
+// リンクリスト操作ヘルパー（sampleForAI.cpp と同じ挿入処理）
+// ------------------------------------------------------------
+// 弾をセットの弾リスト末尾に追加
+static void AddShot(sEnemyShotSet* pSet, sEnemyShot* pShot)
 {
-    if (CheckSoundMem(handle)) StopSoundMem(handle);
-    PlaySoundMem(handle, DX_PLAYTYPE_BACK);
-}
-
-// 弾セットを1個生成してグローバルのリストに登録し、ポインタを返す
-static sEnemyShotSet* CreateShotSet(sEnemyShotSet::PatternFunc func, int aliveFrames)
-{
-    sEnemyShotSet* pSet = new sEnemyShotSet;
-    pSet->count = 0;
-    pSet->patternFunc = func;
-    pSet->x = enemy.x;
-    pSet->y = enemy.y + 10.0;
-    pSet->alive = aliveFrames; // 活動期間全体を存在保証させる(全弾が画面外に出るまでセットを維持)
-    pSet->kind = 0;
-
-    pSet->pEnemyShotHead = new sEnemyShot;
-    pSet->pEnemyShotHead->prev = pSet->pEnemyShotHead;
-    pSet->pEnemyShotHead->next = pSet->pEnemyShotHead;
-
-    pSet->prev = enemyShotSetHead.prev;
-    pSet->next = &enemyShotSetHead;
-    enemyShotSetHead.prev->next = pSet;
-    enemyShotSetHead.prev = pSet;
-    return pSet;
-}
-
-// セットに弾を1発追加してポインタを返す
-static sEnemyShot* AddShot(sEnemyShotSet* pSet, double x, double y, double muki, double speed, int kind)
-{
-    sEnemyShot* pShot = new sEnemyShot;
-    pShot->x = x;
-    pShot->y = y;
-    pShot->muki = muki;
-    pShot->speed = speed;
-    pShot->kind = kind;
-
     pShot->prev = pSet->pEnemyShotHead->prev;
     pShot->next = pSet->pEnemyShotHead;
     pSet->pEnemyShotHead->prev->next = pShot;
     pSet->pEnemyShotHead->prev = pShot;
-    return pShot;
 }
 
-// --------------------------------------------------------------------------
-// WaveA「ひと撒き」: 砂を放り投げる照準扇状弾(重力付きの放物線)
-//   set->param_i[0] : 同時way数
-//   set->param_i[1] : 残り扇の回数
-//   set->param_i[2] : 扇の発射間隔(フレーム)
-//   set->param_d[0] : 扇の全角(ラジアン)
-//   shot->param_d[0] / [1] / [2] : 速度vx / 速度vy / 重力加速度
-static void ShotSpray(sEnemyShotSet* pSet)
+// 弾セットを生成して敵弾セットリストに追加
+static sEnemyShotSet* MakeShotSet(sEnemyShotSet::PatternFunc func, double x, double y, int kind)
 {
-    // 扇の発射(発射直前にプレイヤーへ再照準するので、横へ避け続けると弾道に巻き込まれる)
-    if (pSet->param_i[1] > 0 && pSet->count % pSet->param_i[2] == 0) {
-        pSet->param_i[1]--;
-        PlayShotSound(sound_enemyShot_medium);
+    sEnemyShotSet* pEnemyShotSet = new sEnemyShotSet;
+    pEnemyShotSet->count = 0;
+    pEnemyShotSet->patternFunc = func;
+    pEnemyShotSet->x = x;
+    pEnemyShotSet->y = y;
+    pEnemyShotSet->muki = 0.0;
+    pEnemyShotSet->kind = kind;
 
-        double ox = enemy.x;
-        double oy = enemy.y + 10.0;
-        double aim = atan2(player.y - oy, player.x - ox);
-        int way = pSet->param_i[0];
-        double half = pSet->param_d[0] * 0.5;
-        double step = (way > 1) ? pSet->param_d[0] / (double)(way - 1) : 0.0;
+    pEnemyShotSet->pEnemyShotHead = new sEnemyShot;
+    pEnemyShotSet->pEnemyShotHead->prev = pEnemyShotSet->pEnemyShotHead;
+    pEnemyShotSet->pEnemyShotHead->next = pEnemyShotSet->pEnemyShotHead;
 
-        for (int i = 0; i < way; i++) {
-            double a = aim - half + step * (double)i;
-            sEnemyShot* pShot = AddShot(pSet, ox, oy, a,
-                3.2 + GetRand(60) / 100.0,  // 速さ 3.2〜3.8(小ばらけさせて“砂っぽく”)
-                img_enemyShotScale[1]);     // 鱗弾:黄 = 砂粒
-            pShot->param_i[0] = SHOT_ROLE_SPRAY;
-            pShot->param_d[0] = pShot->speed * cos(a); // vx
-            pShot->param_d[1] = pShot->speed * sin(a); // vy
-            pShot->param_d[2] = 0.04;                  // 重力(放り投げられた砂の放物線)
+    pEnemyShotSet->prev = enemyShotSetHead.prev;
+    pEnemyShotSet->next = &enemyShotSetHead;
+    enemyShotSetHead.prev->next = pEnemyShotSet;
+    enemyShotSetHead.prev = pEnemyShotSet;
+
+    return pEnemyShotSet;
+}
+
+// ------------------------------------------------------------
+// 基本パターンA: 五芒星レーザー
+// ------------------------------------------------------------
+static void ShotPentagram(sEnemyShotSet* pEnemyShotSet)
+{
+    sEnemyShot* pEnemyShot;
+
+    // j番目の五芒星を発射（j = セット内の五芒星番号 0～PENTA_PER_SET-1）
+    if (pEnemyShotSet->count % PENTA_INTERVAL == 0 &&
+        pEnemyShotSet->count / PENTA_INTERVAL < PENTA_PER_SET) {
+
+        int    j = pEnemyShotSet->count / PENTA_INTERVAL;
+        // 発射時点のボス位置から自機狙い
+        double aim = atan2(player.y - enemy.y, player.x - enemy.x);
+        // (i+j)%2 で自転方向を決定（0:正方向＝画面上で時計回り / 1:負方向）
+        double dir = (((pEnemyShotSet->kind + j) % 2) == 0) ? 1.0 : -1.0;
+        double omega = dir * PENTA_OMEGA;
+        double cvx = PENTA_SPEED * cos(aim); // 星中心の移動速度
+        double cvy = PENTA_SPEED * sin(aim);
+
+        if (CheckSoundMem(sound_enemyShot_heavy)) StopSoundMem(sound_enemyShot_heavy);
+        PlaySoundMem(sound_enemyShot_heavy, DX_PLAYTYPE_BACK);
+
+        // 5本の線分（弦kは頂点kと頂点k+2を結ぶ）
+        for (int k = 0; k < STAR_ARMS; k++) {
+            double beta = aim + DX_PI * 2.0 / STAR_ARMS * (k + 1); // 弦の中点方向＝頂点k+1の方向
+            double theta = beta + DX_PI * 0.5;                      // 線分の向き
+            double mx = STAR_D * cos(beta);
+            double my = STAR_D * sin(beta);
+            double ct = cos(theta);
+            double st = sin(theta);
+
+            for (int n = 0; n < PENTA_LASER_NUM; n++) {
+                double s = (n - (PENTA_LASER_NUM - 1) / 2) * PENTA_LASER_SPACING; // -118,-59,0,+59,+118
+                pEnemyShot = new sEnemyShot;
+                pEnemyShot->x = enemy.x + mx + s * ct;
+                pEnemyShot->y = enemy.y + my + s * st;
+                pEnemyShot->muki = theta;
+                pEnemyShot->speed = 0.0;                   // 位置は毎フレームparamから再計算するので0
+                pEnemyShot->kind = img_enemyShotLaser[1]; // 黄
+                // 自転・飛行中に画面外判定で消えないようmarginを拡大（仕様）
+                pEnemyShot->margin = 240.0;
+
+                // param_d の使い道（弾が自分の属する五芒星の状態を保持する）
+                //   [0][1]: 星中心から見た初期オフセット  [2]: 線分の向き
+                //   [3]: 自転角速度（符号付き）  [4][5]: 星中心の移動速度  [6][7]: 星中心の初期位置
+                pEnemyShot->param_d[0] = mx + s * ct;
+                pEnemyShot->param_d[1] = my + s * st;
+                pEnemyShot->param_d[2] = theta;
+                pEnemyShot->param_d[3] = omega;
+                pEnemyShot->param_d[4] = cvx;
+                pEnemyShot->param_d[5] = cvy;
+                pEnemyShot->param_d[6] = enemy.x;
+                pEnemyShot->param_d[7] = enemy.y;
+
+                AddShot(pEnemyShotSet, pEnemyShot);
+            }
+        }
+
+        // 頂点（星の突起5箇所）に中玉を配置
+        for (int k = 0; k < STAR_ARMS; k++) {
+            double ta = aim + DX_PI * 2.0 / STAR_ARMS * k;
+            pEnemyShot = new sEnemyShot;
+            pEnemyShot->x = enemy.x + STAR_R * cos(ta);
+            pEnemyShot->y = enemy.y + STAR_R * sin(ta);
+            pEnemyShot->muki = 0.0;
+            pEnemyShot->speed = 0.0;
+            pEnemyShot->kind = img_enemyShotMediumBall[1]; // 黄
+            pEnemyShot->margin = 240.0;
+
+            pEnemyShot->param_d[0] = STAR_R * cos(ta);
+            pEnemyShot->param_d[1] = STAR_R * sin(ta);
+            pEnemyShot->param_d[2] = 0.0; // 中玉は円形なので向きは不使用
+            pEnemyShot->param_d[3] = omega;
+            pEnemyShot->param_d[4] = cvx;
+            pEnemyShot->param_d[5] = cvy;
+            pEnemyShot->param_d[6] = enemy.x;
+            pEnemyShot->param_d[7] = enemy.y;
+
+            AddShot(pEnemyShotSet, pEnemyShot);
         }
     }
 
-    // 移動: vy に重力を加算し、実速度に合わせて muki/speed を更新(描画の回転対策)
-    sEnemyShot* pShot = pSet->pEnemyShotHead->next;
-    while (pShot != pSet->pEnemyShotHead) {
-        pShot->param_d[1] += pShot->param_d[2];
-        pShot->x += pShot->param_d[0];
-        pShot->y += pShot->param_d[1];
-        pShot->muki = atan2(pShot->param_d[1], pShot->param_d[0]);
-        pShot->speed = sqrt(pShot->param_d[0] * pShot->param_d[0] + pShot->param_d[1] * pShot->param_d[1]);
+    // 毎フレーム: 五芒星を剛体として自転させながら等速直進させる
+    // 位置は「生成時の状態 + 経過フレームt(=pShot->count)」から完全に決定論的に再計算される
+    sEnemyShot* pShot = pEnemyShotSet->pEnemyShotHead->next;
+    while (pShot != pEnemyShotSet->pEnemyShotHead) {
+        double t = (double)pShot->count;
+        double rot = pShot->param_d[3] * t;
+        double c = cos(rot);
+        double s = sin(rot);
+        pShot->x = pShot->param_d[6] + pShot->param_d[4] * t
+            + pShot->param_d[0] * c - pShot->param_d[1] * s;
+        pShot->y = pShot->param_d[7] + pShot->param_d[5] * t
+            + pShot->param_d[0] * s + pShot->param_d[1] * c;
+        pShot->muki = pShot->param_d[2] + rot;
         pShot = pShot->next;
     }
 }
 
-// --------------------------------------------------------------------------
-// WaveB「砂煙」: 大玉(橙)をつないだ“砂煙の帯”を展開し、
-//                煙が完成したら煙の中から黄鱗弾の抜き撃ちを行う
-//   shot->param_i[0] : 役割タグ(CLOUD / SNEAK)
-//   煙弾: param_d[0] = 揺れ位相 / param_d[1] = 揺れ幅 / param_d[2] = 下降速度
-static void ShotCloud(sEnemyShotSet* pSet)
+// ------------------------------------------------------------
+// 基本パターンB: 小玉全方位弾
+// ------------------------------------------------------------
+static void ShotOmni(sEnemyShotSet* pEnemyShotSet)
 {
-    // 砂煙の展開: 6フレームおきに1個、計8個(横40〜440の帯にふわふわ出現)
-    if (pSet->count <= 42 && pSet->count % 6 == 0) {
-        if (pSet->count == 0) PlayShotSound(sound_enemyCharge); // 展開の予告音
+    sEnemyShot* pEnemyShot;
 
-        sEnemyShot* pShot = AddShot(pSet,
-            40.0 + GetRand(400),                        // x = 40..440(GetRand(400)は0..400の401種に注意)
-            90.0 + GetRand(60),                         // y = 90..150
-            DX_PI / 2.0,
-            0.0,                                        // speedは未使用(移動は直接加算)
-            img_enemyShotLargeBall[8]);                 // 大玉:橙 = 砂煙
-        pShot->param_i[0] = SHOT_ROLE_CLOUD;
-        pShot->param_d[0] = GetRand(628) / 100.0;       // 揺れ位相 0..6.28[rad]
-        pShot->param_d[1] = 0.25 + GetRand(20) / 100.0; // 揺れ幅 0.25..0.45
-        pShot->param_d[2] = 0.50 + GetRand(20) / 100.0; // 下降速度 0.50..0.70
+    if (pEnemyShotSet->count == 0) {
+        if (CheckSoundMem(sound_enemyShot_light)) StopSoundMem(sound_enemyShot_light);
+        PlaySoundMem(sound_enemyShot_light, DX_PLAYTYPE_BACK);
 
-        if (pSet->count == 42) PlayShotSound(sound_enemyShot_heavy); // 煙の完成
-    }
+        for (int i = 0; i < OMNI_WAY; i++) {
+            pEnemyShot = new sEnemyShot;
+            pEnemyShot->x = pEnemyShotSet->x;
+            pEnemyShot->y = pEnemyShotSet->y;
+            // ボレーごとに少しずつ発射角度をずらして渦状に
+            pEnemyShot->muki = DX_PI * 2.0 * i / OMNI_WAY + pEnemyShotSet->kind * OMNI_ANGLE_STEP;
+            // GetRand(x)は0～xのx+1種類を返すので、速度は2.30～2.70の41通り
+            pEnemyShot->speed = OMNI_SPEED_BASE + GetRand(40) / 100.0;
+            pEnemyShot->kind = img_enemyShotSmallBall[6]; // 白
 
-    // 抜き撃ち: 煙が完成してからの間、30フレームおきに1発
-    if (pSet->count >= 60 && pSet->count <= 240 && pSet->count % 30 == 0) {
-        // 発射元にできる砂煙弾(画面下部すぎない位置)を数える
-        int n = 0;
-        for (sEnemyShot* p = pSet->pEnemyShotHead->next; p != pSet->pEnemyShotHead; p = p->next) {
-            if (p->param_i[0] == SHOT_ROLE_CLOUD && p->y <= 340.0) n++;
-        }
-        if (n > 0) {
-            int pick = GetRand(n - 1); // n個の中から1つ → GetRand(n-1) で 0..n-1
-            int idx = 0;
-            sEnemyShot* pFrom = pSet->pEnemyShotHead->next;
-            while (pFrom != pSet->pEnemyShotHead) {
-                if (pFrom->param_i[0] == SHOT_ROLE_CLOUD && pFrom->y <= 340.0) {
-                    if (idx == pick) break;
-                    idx++;
-                }
-                pFrom = pFrom->next;
-            }
-            if (pFrom != pSet->pEnemyShotHead) {
-                // 砂煙の中からプレイヤーへ向けた高速弾(音も回避の手がかりになる)
-                double aim = atan2(player.y - pFrom->y, player.x - pFrom->x);
-                sEnemyShot* pShot = AddShot(pSet, pFrom->x, pFrom->y, aim,
-                    5.5 + GetRand(100) / 100.0, // 速さ 5.5〜6.5
-                    img_enemyShotScale[1]);     // 鱗弾:黄 = 砂粒
-                pShot->param_i[0] = SHOT_ROLE_SNEAK;
-                PlayShotSound(sound_enemyShot_light);
-            }
+            AddShot(pEnemyShotSet, pEnemyShot);
         }
     }
 
-    // 移動: 煙弾はゆっくり下降+サイン波で揺れる / 抜き撃ちは直進
-    sEnemyShot* pShot = pSet->pEnemyShotHead->next;
-    while (pShot != pSet->pEnemyShotHead) {
-        if (pShot->param_i[0] == SHOT_ROLE_CLOUD) {
-            pShot->x += pShot->param_d[1] * sin(pShot->count * 0.045 + pShot->param_d[0]);
-            pShot->y += pShot->param_d[2];
-        }
-        else {
-            pShot->x += pShot->speed * cos(pShot->muki);
-            pShot->y += pShot->speed * sin(pShot->muki);
-        }
-        pShot = pShot->next;
-    }
-}
-
-// --------------------------------------------------------------------------
-// WaveC「砂の帳」: 画面幅いっぱいの鱗弾の壁を3列、上から降らせる。
-//                  壁には幅130pxの隙間が1つあり、その位置がサイン波で左右に移動する。
-//   set->param_d[0] : 隙間の揺れ位相(セット生成時にランダム決定)
-static void ShotCurtain(sEnemyShotSet* pSet)
-{
-    // 3列: count 0 / 45 / 90 に出現(上端の見えない位置から降りてくる)
-    if (pSet->count <= 90 && pSet->count % 45 == 0) {
-        PlayShotSound(sound_enemyShot_extreme);
-
-        double gap = 240.0 + 120.0 * sin(pSet->count * 0.022 + pSet->param_d[0]);
-        for (int i = 0; i < 20*2; i++) {
-            double x = 12.0 + 24.0 * i/2;
-            if (fabs(x - gap) <= 65.0) continue; // 隙間(幅130px)は弾を置かない
-            sEnemyShot* pShot = AddShot(pSet, x, -5.0, DX_PI / 2.0, 2.5, img_enemyShotScale[1]);
-            pShot->param_i[0] = SHOT_ROLE_CURTAIN;
-        }
-    }
-
-    // 移動(直進)
-    sEnemyShot* pShot = pSet->pEnemyShotHead->next;
-    while (pShot != pSet->pEnemyShotHead) {
+    sEnemyShot* pShot = pEnemyShotSet->pEnemyShotHead->next;
+    while (pShot != pEnemyShotSet->pEnemyShotHead) {
         pShot->x += pShot->speed * cos(pShot->muki);
         pShot->y += pShot->speed * sin(pShot->muki);
         pShot = pShot->next;
     }
 }
 
-// --------------------------------------------------------------------------
-// 敵本体: 砂かけ婆
-//  ・1サイクル360フレームで WaveA → WaveB → WaveC → フィナーレ を繰り返す
-//  ・ふらふらと左右に揺れながら移動する(扇の発射位置が自然にブレる)
+// ------------------------------------------------------------
+// 敵本体のパターン: 珠符「五爪龍の珠」
+// ------------------------------------------------------------
 void EnemyPat_Tmp()
 {
-    // 初期化(HPは200から変更しないこと)
+    static int muki;
+    static int pentaSetCount; // i: 五芒星のセット番号
+    static int omniCount;
+
     if (count == 1) {
+        // ゲーム画面は 480x480
         enemy.x = 240.0;
-        enemy.y = 50.0;
-        enemy.maxHp = enemy.hp = 200;
+        enemy.y = 40.0;
+        enemy.maxHp = enemy.hp = 200; // 200から変更しないこと
+        muki = 1;
+        pentaSetCount = 0;
+        omniCount = 0;
+    }
+    else {
+        // ゆっくり左右に揺れる
+        enemy.x += 0.8 * (double)muki;
+        if (count % 120 == 60) muki *= -1;
     }
 
-    // ふらふらした動き(横: 周期360フレーム / 縦: 周期90フレーム)
-    enemy.x = 240.0 + 150.0 * sin((count - 1) * 2.0 * DX_PI / 360.0);
-    enemy.y = 50.0 + 10.0 * sin((count - 1) * 2.0 * DX_PI / 90.0);
+    // パターンA: 五芒星セットを長めの間隔で生成（セット内で5個を60f間隔で発射）
+    if (count % PENTA_SET_INTERVAL == 30) {
+        MakeShotSet(ShotPentagram, enemy.x, enemy.y, pentaSetCount++);
+    }
 
-    int phase = (count - 1) % 360;
-    sEnemyShotSet* pSet;
-
-    switch (phase) {
-    case 0: // WaveA「ひと撒き」: 照準5way×4回・扇の全角24°
-        pSet = CreateShotSet(ShotSpray, 220);
-        pSet->param_i[0] = 5;   // way数
-        pSet->param_i[1] = 4;   // 扇の回数
-        pSet->param_i[2] = 24;  // 発射間隔
-        pSet->param_d[0] = 24.0 / 180.0 * DX_PI;
-        break;
-
-    case 90: // WaveB「砂煙」: 予告音 → 大玉8個の煙 → 煙からの抜き撃ち
-        CreateShotSet(ShotCloud, 850);
-        break;
-
-    case 210: // WaveC「砂の帳」: 隙間が移動する壁×3列
-        pSet = CreateShotSet(ShotCurtain, 320);
-        pSet->param_d[0] = GetRand(628) / 100.0; // 隙間の揺れ位相 0..6.28[rad]
-        break;
-
-    case 330: // フィナーレ: 7way・全角30°の大扇ひと撒き
-        pSet = CreateShotSet(ShotSpray, 220);
-        pSet->param_i[0] = 7;   // way数
-        pSet->param_i[1] = 1;   // 扇の回数
-        pSet->param_i[2] = 24;  // 発射間隔(1回のみなので実質不使用)
-        pSet->param_d[0] = 30.0 / 180.0 * DX_PI;
-        break;
+    // パターンB: 全方位弾を短めの間隔で生成
+    if (count % OMNI_INTERVAL == 15) {
+        MakeShotSet(ShotOmni, enemy.x, enemy.y + 10.0, omniCount++);
     }
 }
-
-// ==========================================================================
-//  【数値調整の目安】
-//    ・難しくする: param_i[0](way数)を増やす / param_i[2](間隔)を減らす /
-//      抜き撃ちの間隔(count % 30)を細くする / 帳の隙間(65.0)を狭くする
-//    ・易しくする: その逆。重力(0.04)を強めると砂が「降りかかる」感じが増す
-//    ・弾種・色の変更例: 砂粒を菱形弾(img_enemyShotDiamond[1])にすると
-//      ザラつき感が増す。砂煙を中楕円弾(img_enemyShotMediumOval[8])にすると
-//      細かい煙になるが視認性は下がる
-// ==========================================================================
