@@ -69,6 +69,31 @@
     <ClCompile Include="enemyPat_tmp.cpp">
       <Filter>ソース ファイル\enemyPat</Filter>
     </ClCompile>
+    <ClCompile Include="enemyPat_DeepSeek188.cpp">
+      <Filter>ソース ファイル\enemyPat</Filter>
+    </ClCompile>
+    <ClCompile Include="enemyPat_ChatGPT188.cpp">
+      <Filter>ソース ファイル\enemyPat</Filter>
+    </ClCompile>
+    <ClCompile Include="enemyPat_Gemini188.cpp">
+      <Filter>ソース ファイル\enemyPat</Filter>
+    </ClCompile>
+    <ClCompile Include="enemyPat_Grok188.cpp">
+      <Filter>ソース ファイル\enemyPat</Filter>
+    </ClCompile>
+    <ClCompile Include="enemyPat_Claude188.cpp">
+      <Filter>ソース ファイル\enemyPat</Filter>
+    </ClCompile>
+    <ClCompile Include="enemyPat_Qwen188.cpp">
+      <Filter>ソース ファイル\enemyPat</Filter>
+    </ClCompile>
+    <ClCompile Include="enemyPat_MetaAI188.cpp">
+      <Filter>ソース ファイル\enemyPat</Filter>
+    </ClCompile>
+    <ClCompile Include="enemyPat_Zai188.cpp">
+      <Filter>ソース ファイル\enemyPat</Filter>
+    </ClCompile>
+<!--
     <ClCompile Include="enemyPat_DeepSeek187.cpp">
       <Filter>ソース ファイル\enemyPat</Filter>
     </ClCompile>
@@ -93,7 +118,6 @@
     <ClCompile Include="enemyPat_Zai187.cpp">
       <Filter>ソース ファイル\enemyPat</Filter>
     </ClCompile>
-<!--
     <ClCompile Include="enemyPat_DeepSeek186.cpp">
       <Filter>ソース ファイル\enemyPat</Filter>
     </ClCompile>

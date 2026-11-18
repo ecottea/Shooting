@@ -1535,7 +1535,6 @@ extern void EnemyPat_Gosoryu_Claude();
 extern void EnemyPat_Gosoryu_Qwen();
 extern void EnemyPat_Gosoryu_MetaAI();
 extern void EnemyPat_Gosoryu_Zai();
-*/
 extern void EnemyPat_BasuGasuBakuhatsu_DeepSeek();
 extern void EnemyPat_BasuGasuBakuhatsu_ChatGPT();
 extern void EnemyPat_BasuGasuBakuhatsu_Gemini();
@@ -1544,3 +1543,12 @@ extern void EnemyPat_BasuGasuBakuhatsu_Claude();
 extern void EnemyPat_BasuGasuBakuhatsu_Qwen();
 extern void EnemyPat_BasuGasuBakuhatsu_MetaAI();
 extern void EnemyPat_BasuGasuBakuhatsu_Zai();
+*/
+extern void EnemyPat_FerrisWheel_DeepSeek();
+extern void EnemyPat_FerrisWheel_ChatGPT();
+extern void EnemyPat_FerrisWheel_Gemini();
+extern void EnemyPat_FerrisWheel_Grok();
+extern void EnemyPat_FerrisWheel_Claude();
+extern void EnemyPat_FerrisWheel_Qwen();
+extern void EnemyPat_FerrisWheel_MetaAI();
+extern void EnemyPat_FerrisWheel_Zai();

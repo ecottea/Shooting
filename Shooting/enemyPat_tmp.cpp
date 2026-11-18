@@ -3,206 +3,158 @@
 #include "imgSoundLoad.h"
 #include <math.h>
 
-// 弾幕：バスガス爆発
-// バス形状の弾群が左からゆっくり右へ移動 → ガス漏れ → 中央付近で大爆発
-static void ShotBusGasExplosion(sEnemyShotSet* pEnemyShotSet)
+// 弾幕：巨観輪「グランド・フェリス・ホイール」
+static void WheelPatternFunc(sEnemyShotSet* pSet)
 {
-    sEnemyShot* pEnemyShot;
+    // 初回のみ：観覧車の構造を構成する弾を生成
+    if (pSet->count == 0) {
+        double R = pSet->param_d[0];
+        int gondolaNum = pSet->param_i[0];
+        int spokeNum = pSet->param_i[1];
+        double cx = pSet->x;
+        double cy = pSet->y;
 
-    //--------------------------------------------------
-    // 初期化：バスの形成
-    //--------------------------------------------------
-    if (pEnemyShotSet->count == 0) {
-        // 予兆音
-        if (CheckSoundMem(sound_enemyCharge)) StopSoundMem(sound_enemyCharge);
-        PlaySoundMem(sound_enemyCharge, DX_PLAYTYPE_BACK);
+        sEnemyShot* head = pSet->pEnemyShotHead;
 
-        // バスの初期位置・速度（画面左外から右へ）
-        double bus_x = -60.0;
-        double bus_y = 220.0-100+GetRand(250);
-        double bus_speed = 1.4-0.4 + GetRand(300) / 100.0;;
-        double bus_muki = 0.0;          // 右方向
+        // 1. 中心軸 (大玉, マゼンタ)
+        sEnemyShot* pCenter = new sEnemyShot;
+        pCenter->x = cx;
+        pCenter->y = cy;
+        pCenter->kind = img_enemyShotLargeBall[5]; // 5:マゼンタ
+        pCenter->param_i[0] = 3; // 役割: 中心軸
+        pCenter->prev = head->prev;
+        pCenter->next = head;
+        head->prev->next = pCenter;
+        head->prev = pCenter;
 
-        // バス中心位置と速度をparamに保存
-        pEnemyShotSet->param_d[0] = bus_x;   // center x
-        pEnemyShotSet->param_d[1] = bus_y;   // center y
-        pEnemyShotSet->param_d[2] = bus_speed;
-        pEnemyShotSet->param_d[3] = bus_muki;
-        pEnemyShotSet->param_i[0] = 0;       // phase 0:移動中  1:爆発後
-
-        // ---- 車体（中玉・白） ----
-        // 6列 x 3行 の長方形
-        for (int iy = 0; iy < 3; iy++) {
-            for (int ix = 0; ix < 6; ix++) {
-                pEnemyShot = new sEnemyShot;
-                pEnemyShot->x = bus_x + (ix - 2.5) * 12.0;
-                pEnemyShot->y = bus_y + (iy - 1.0) * 11.0;
-                pEnemyShot->muki = bus_muki;
-                pEnemyShot->speed = bus_speed;
-                pEnemyShot->kind = img_enemyShotMediumBall[6]; // 白
-                pEnemyShot->margin = 240;
-                pEnemyShot->prev = pEnemyShotSet->pEnemyShotHead->prev;
-                pEnemyShot->next = pEnemyShotSet->pEnemyShotHead;
-                pEnemyShotSet->pEnemyShotHead->prev->next = pEnemyShot;
-                pEnemyShotSet->pEnemyShotHead->prev = pEnemyShot;
-            }
+        // 2. リム (小玉, 白) - 72個 (5度ごと)
+        for (int i = 0; i < 72; i++) {
+            sEnemyShot* pRim = new sEnemyShot;
+            pRim->param_i[0] = 0; // 役割: リム
+            pRim->param_i[1] = i; // インデックス
+            pRim->kind = img_enemyShotSmallBall[6]; // 6:白
+            pRim->prev = head->prev;
+            pRim->next = head;
+            head->prev->next = pRim;
+            head->prev = pRim;
         }
 
-        // ---- 窓（小玉・シアン）上段に点在 ----
-        for (int ix = 0; ix < 5; ix++) {
-            pEnemyShot = new sEnemyShot;
-            pEnemyShot->x = bus_x + (ix - 2.0) * 12.0;
-            pEnemyShot->y = bus_y - 12.0;
-            pEnemyShot->muki = bus_muki;
-            pEnemyShot->speed = bus_speed;
-            pEnemyShot->kind = img_enemyShotSmallBall[3]; // シアン
-            pEnemyShot->margin = 240;
-            pEnemyShot->prev = pEnemyShotSet->pEnemyShotHead->prev;
-            pEnemyShot->next = pEnemyShotSet->pEnemyShotHead;
-            pEnemyShotSet->pEnemyShotHead->prev->next = pEnemyShot;
-            pEnemyShotSet->pEnemyShotHead->prev = pEnemyShot;
+        // 3. スポーク (短レーザー, 白) - 8本
+        for (int i = 0; i < spokeNum; i++) {
+            sEnemyShot* pSpoke = new sEnemyShot;
+            pSpoke->param_i[0] = 1; // 役割: スポーク
+            pSpoke->param_i[1] = i; // インデックス
+            pSpoke->kind = img_enemyShotLaser[6]; // 6:白
+            pSpoke->prev = head->prev;
+            pSpoke->next = head;
+            head->prev->next = pSpoke;
+            head->prev = pSpoke;
         }
 
-        // ---- タイヤ（中玉・黒） ----
-        for (int i = 0; i < 2; i++) {
-            pEnemyShot = new sEnemyShot;
-            pEnemyShot->x = bus_x + (i == 0 ? -22.0 : 22.0);
-            pEnemyShot->y = bus_y + 22.0;
-            pEnemyShot->muki = bus_muki;
-            pEnemyShot->speed = bus_speed;
-            pEnemyShot->kind = img_enemyShotMediumBall[7]; // 黒
-            pEnemyShot->margin = 240;
-            pEnemyShot->prev = pEnemyShotSet->pEnemyShotHead->prev;
-            pEnemyShot->next = pEnemyShotSet->pEnemyShotHead;
-            pEnemyShotSet->pEnemyShotHead->prev->next = pEnemyShot;
-            pEnemyShotSet->pEnemyShotHead->prev = pEnemyShot;
+        // 4. ゴンドラ (中楕円弾, 赤) - 12個
+        // 中楕円弾(10.5x7.0)は元々横長だが、mukiを下向きにすることで縦長の「ぶら下がるゴンドラ」のように見える
+        for (int i = 0; i < gondolaNum; i++) {
+            sEnemyShot* pGondola = new sEnemyShot;
+            pGondola->param_i[0] = 2; // 役割: ゴンドラ
+            pGondola->param_i[1] = i; // インデックス
+            pGondola->kind = img_enemyShotMediumOval[0]; // 0:赤
+            pGondola->prev = head->prev;
+            pGondola->next = head;
+            head->prev->next = pGondola;
+            head->prev = pGondola;
         }
     }
 
-    //--------------------------------------------------
-    // 移動フェーズ（phase == 0）
-    //--------------------------------------------------
-    if (pEnemyShotSet->param_i[0] == 0) {
-        // バス中心を更新
-        pEnemyShotSet->param_d[0] += pEnemyShotSet->param_d[2] * cos(pEnemyShotSet->param_d[3]);
-        pEnemyShotSet->param_d[1] += pEnemyShotSet->param_d[2] * sin(pEnemyShotSet->param_d[3]);
+    double R = pSet->param_d[0];
+    int gondolaNum = pSet->param_i[0];
+    int spokeNum = pSet->param_i[1];
+    double cx = pSet->x;
+    double cy = pSet->y;
 
-        // ガス漏れ（ある程度進んでから）
-        if (pEnemyShotSet->count >= 40-30 && pEnemyShotSet->count < 160 && pEnemyShotSet->count % 5 == 0) {
-            int gasNum = 1 + GetRand(1); // 1〜2発
-            for (int g = 0; g < gasNum; g++) {
-                pEnemyShot = new sEnemyShot;
-                // 後部から漏れる
-                pEnemyShot->x = pEnemyShotSet->param_d[0] - 38.0 + (GetRand(12) - 6);
-                pEnemyShot->y = pEnemyShotSet->param_d[1] + (GetRand(16) - 8);
-                // 下方向を中心に少しばらつかせる
-                pEnemyShot->muki = DX_PI * 0.5 + (GetRand(70) - 35) / 180.0 * DX_PI;
-                pEnemyShot->speed = 0.7 + GetRand(60) / 100.0;
-                // 黄 or 緑の小玉
-                pEnemyShot->kind = (GetRand(1) == 0) ? img_enemyShotSmallBall[1] : img_enemyShotSmallBall[2];
-                pEnemyShot->margin = 240;
-                pEnemyShot->prev = pEnemyShotSet->pEnemyShotHead->prev;
-                pEnemyShot->next = pEnemyShotSet->pEnemyShotHead;
-                pEnemyShotSet->pEnemyShotHead->prev->next = pEnemyShot;
-                pEnemyShotSet->pEnemyShotHead->prev = pEnemyShot;
+    // 回転角度の更新
+    // リムとゴンドラは時計回り (マイナス方向)、スポークは反時計回り (プラス方向)
+    // この回転速度の差が、安全地帯を複雑に変化させる
+    double rimAngle = -pSet->count * 0.015;
+    double spokeAngle = pSet->count * 0.020;
+
+    sEnemyShot* pShot = pSet->pEnemyShotHead->next;
+    while (pShot != pSet->pEnemyShotHead) {
+        int role = pShot->param_i[0];
+        int idx = pShot->param_i[1];
+
+        if (role == 0) { // リム
+            double angle = rimAngle + (idx * 2.0 * DX_PI / 72.0);
+            pShot->x = cx + R * cos(angle);
+            pShot->y = cy + R * sin(angle);
+        }
+        else if (role == 1) { // スポーク
+            double angle = spokeAngle + (idx * 2.0 * DX_PI / (double)spokeNum);
+            double dist = R * 0.5;
+            pShot->x = cx + dist * cos(angle);
+            pShot->y = cy + dist * sin(angle);
+            pShot->muki = angle; // レーザーの向きを中心から外向きに
+        }
+        else if (role == 2) { // ゴンドラ
+            double angle = rimAngle + (idx * 2.0 * DX_PI / (double)gondolaNum);
+            pShot->x = cx + R * cos(angle);
+            pShot->y = cy + R * sin(angle);
+
+            // ゴンドラは常に下を向く（重力表現）
+            pShot->muki = DX_PI / 2.0;
+
+            // ゴンドラの攻撃ロジック (90フレームごとに攻撃)
+            // pShot->count はメインルーチンで自動インクリメントされる仕様
+            if (pShot->count > 0 && pShot->count % 270 == 30) {
+                double gx = pShot->x;
+                double gy = pShot->y;
+
+                // 攻撃1: 下方向（外周側）へのリング弾（青）
+                // ゴンドラが下を向いていることを利用し、足元（外周）を危険地帯にする
+                int ringNum = 12;
+                for (int i = 0; i < ringNum; i++) {
+                    sEnemyShot* pRing = new sEnemyShot;
+                    pRing->x = gx;
+                    pRing->y = gy;
+                    // 下向き(DX_PI/2.0)を基準にばらつきを持たせる
+                    // GetRand(40) は 0〜40 を返すので、-20〜20 の範囲になり、100.0で割って -0.2〜0.2 ラジアンのばらつき
+                    pRing->muki = (DX_PI / 2.0) + (i * 2.0 * DX_PI / (double)ringNum) + (GetRand(40) - 20) / 100.0/100000;
+                    pRing->speed = 2.5/3;
+                    pRing->kind = img_enemyShotSmallBall[4]; // 4:青
+                    pRing->param_i[0] = 4; // 役割: 攻撃弾
+
+                    pRing->prev = pSet->pEnemyShotHead->prev;
+                    pRing->next = pSet->pEnemyShotHead;
+                    pSet->pEnemyShotHead->prev->next = pRing;
+                    pSet->pEnemyShotHead->prev = pRing;
+                }
+
+                // 攻撃2: プレイヤーに向かって小弾の3way（内側へ）
+                double mukiToPlayer = atan2(player.y - gy, player.x - gx);
+                for (int i = -1; i <= 1; i++) {
+                    sEnemyShot* p3way = new sEnemyShot;
+                    p3way->x = gx;
+                    p3way->y = gy;
+                    p3way->muki = mukiToPlayer + i * 0.25;
+                    p3way->speed = 3.0/3;
+                    p3way->kind = img_enemyShotSmallBall[0]; // 0:赤
+                    p3way->param_i[0] = 4; // 役割: 攻撃弾
+
+                    p3way->prev = pSet->pEnemyShotHead->prev;
+                    p3way->next = pSet->pEnemyShotHead;
+                    pSet->pEnemyShotHead->prev->next = p3way;
+                    pSet->pEnemyShotHead->prev = p3way;
+                }
             }
         }
-
-        // 爆発直前の予兆音
-        if (pEnemyShotSet->count == 145) {
-            if (CheckSoundMem(sound_enemyCharge)) StopSoundMem(sound_enemyCharge);
-            PlaySoundMem(sound_enemyCharge, DX_PLAYTYPE_BACK);
+        else if (role == 3) { // 中心軸
+            pShot->x = cx;
+            pShot->y = cy;
+        }
+        else if (role == 4) { // 攻撃弾（直進）
+            pShot->x += pShot->speed * cos(pShot->muki);
+            pShot->y += pShot->speed * sin(pShot->muki);
         }
 
-        // 爆発トリガー（時間 or 位置）
-        if (pEnemyShotSet->count == 165 || pEnemyShotSet->param_d[0] > 260.0+200) {
-            pEnemyShotSet->param_i[0] = 1; // 爆発フェーズへ
-
-            // 爆発音
-            if (CheckSoundMem(sound_enemyShot_heavy)) StopSoundMem(sound_enemyShot_heavy);
-            PlaySoundMem(sound_enemyShot_heavy, DX_PLAYTYPE_BACK);
-            if (CheckSoundMem(sound_enemyShot_extreme)) StopSoundMem(sound_enemyShot_extreme);
-            PlaySoundMem(sound_enemyShot_extreme, DX_PLAYTYPE_BACK);
-
-            double cx = pEnemyShotSet->param_d[0];
-            double cy = pEnemyShotSet->param_d[1];
-
-            // 既存のバス弾を爆発弾に変換（放射状に飛ばす）
-            sEnemyShot* pShot = pEnemyShotSet->pEnemyShotHead->next;
-            while (pShot != pEnemyShotSet->pEnemyShotHead) {
-                double dx = pShot->x - cx;
-                double dy = pShot->y - cy;
-                double baseMuki = atan2(dy, dx);
-                pShot->muki = baseMuki + (GetRand(50) - 25) / 180.0 * DX_PI;
-                pShot->speed = 2.2 + GetRand(180) / 100.0;
-
-                // 炎色に変更
-                int col = GetRand(2);
-                if (col == 0)      pShot->kind = img_enemyShotMediumBall[0]; // 赤
-                else if (col == 1) pShot->kind = img_enemyShotMediumBall[8]; // 橙
-                else               pShot->kind = img_enemyShotMediumBall[1]; // 黄
-
-                pShot = pShot->next;
-            }
-
-            // 追加の爆発弾（中心から多方向）
-            // 第1波：大玉・中玉の高速放射
-            for (int i = 0; i < 32; i++) {
-                pEnemyShot = new sEnemyShot;
-                pEnemyShot->x = cx;
-                pEnemyShot->y = cy;
-                pEnemyShot->muki = (i * 11.25 + (GetRand(8) - 4)) / 180.0 * DX_PI;
-                pEnemyShot->speed = 3.0 + GetRand(120) / 100.0;
-                int col = i % 3;
-                if (col == 0)      pEnemyShot->kind = img_enemyShotLargeBall[0];      // 赤大玉
-                else if (col == 1) pEnemyShot->kind = img_enemyShotMediumBall[8];     // 橙中玉
-                else               pEnemyShot->kind = img_enemyShotMediumOval[1];     // 黄楕円
-                pEnemyShot->prev = pEnemyShotSet->pEnemyShotHead->prev;
-                pEnemyShot->next = pEnemyShotSet->pEnemyShotHead;
-                pEnemyShotSet->pEnemyShotHead->prev->next = pEnemyShot;
-                pEnemyShotSet->pEnemyShotHead->prev = pEnemyShot;
-            }
-
-            // 第2波：少し遅め・密度高めの炎弾
-            for (int i = 0; i < 24; i++) {
-                pEnemyShot = new sEnemyShot;
-                pEnemyShot->x = cx + (GetRand(20) - 10);
-                pEnemyShot->y = cy + (GetRand(20) - 10);
-                pEnemyShot->muki = (i * 15.0 + (GetRand(20) - 10)) / 180.0 * DX_PI;
-                pEnemyShot->speed = 1.6 + GetRand(100) / 100.0;
-                int col = GetRand(2);
-                if (col == 0)      pEnemyShot->kind = img_enemyShotMediumBall[0];
-                else if (col == 1) pEnemyShot->kind = img_enemyShotScale[8];          // 橙鱗弾
-                else               pEnemyShot->kind = img_enemyShotSmallBall[1];
-                pEnemyShot->prev = pEnemyShotSet->pEnemyShotHead->prev;
-                pEnemyShot->next = pEnemyShotSet->pEnemyShotHead;
-                pEnemyShotSet->pEnemyShotHead->prev->next = pEnemyShot;
-                pEnemyShotSet->pEnemyShotHead->prev = pEnemyShot;
-            }
-
-            // 第3波：ゆっくり漂う残炎（小玉）
-            for (int i = 0; i < 16; i++) {
-                pEnemyShot = new sEnemyShot;
-                pEnemyShot->x = cx + (GetRand(40) - 20);
-                pEnemyShot->y = cy + (GetRand(40) - 20);
-                pEnemyShot->muki = GetRand(360) / 180.0 * DX_PI;
-                pEnemyShot->speed = 0.5 + GetRand(60) / 100.0;
-                pEnemyShot->kind = (GetRand(1) == 0) ? img_enemyShotSmallBall[0] : img_enemyShotSmallBall[8];
-                pEnemyShot->prev = pEnemyShotSet->pEnemyShotHead->prev;
-                pEnemyShot->next = pEnemyShotSet->pEnemyShotHead;
-                pEnemyShotSet->pEnemyShotHead->prev->next = pEnemyShot;
-                pEnemyShotSet->pEnemyShotHead->prev = pEnemyShot;
-            }
-        }
-    }
-
-    //--------------------------------------------------
-    // 全弾の移動（毎フレーム）
-    //--------------------------------------------------
-    sEnemyShot* pShot = pEnemyShotSet->pEnemyShotHead->next;
-    while (pShot != pEnemyShotSet->pEnemyShotHead) {
-        pShot->x += pShot->speed * cos(pShot->muki);
-        pShot->y += pShot->speed * sin(pShot->muki);
         pShot = pShot->next;
     }
 }
@@ -210,32 +162,50 @@ static void ShotBusGasExplosion(sEnemyShotSet* pEnemyShotSet)
 // 敵本体のパターン
 void EnemyPat_Tmp()
 {
+    static int muki;
+    static bool isInitialized = false;
+
     if (count == 1) {
         // ゲーム画面は 480x480
         enemy.x = 240.0;
-        enemy.y = 50.0;
+        enemy.y = 40.0;
         enemy.maxHp = enemy.hp = 200; // 200から変更しないこと
+        muki = 1;
+        isInitialized = false;
     }
     else {
-        // 敵本体は上部で軽く左右に揺れる程度
-        enemy.x = 240.0 + sin(count * 0.03) * 30.0;
+        enemy.x += 0.98 * (double)muki;
+        if (count % 120 == 60) muki *= -1;
     }
 
-    // バスガス爆発パターンを1回だけ発生させる
-    if (count % 120 == 30) {
-        sEnemyShotSet* pEnemyShotSet = new sEnemyShotSet;
-        pEnemyShotSet->count = 0;
-        pEnemyShotSet->patternFunc = ShotBusGasExplosion;
-        pEnemyShotSet->x = enemy.x;
-        pEnemyShotSet->y = enemy.y;
-        pEnemyShotSet->muki = 0.0;
-        pEnemyShotSet->kind = 0;
-        pEnemyShotSet->pEnemyShotHead = new sEnemyShot;
-        pEnemyShotSet->pEnemyShotHead->prev = pEnemyShotSet->pEnemyShotHead;
-        pEnemyShotSet->pEnemyShotHead->next = pEnemyShotSet->pEnemyShotHead;
-        pEnemyShotSet->prev = enemyShotSetHead.prev;
-        pEnemyShotSet->next = &enemyShotSetHead;
-        enemyShotSetHead.prev->next = pEnemyShotSet;
-        enemyShotSetHead.prev = pEnemyShotSet;
+    // 出現後少し待ってから（count 60）、観覧車を展開する
+    if (!isInitialized && count >= 60) {
+        isInitialized = true;
+
+        sEnemyShotSet* pWheelSet = new sEnemyShotSet;
+        pWheelSet->count = 0;
+        pWheelSet->patternFunc = WheelPatternFunc;
+        pWheelSet->x = 240.0; // 観覧車の中心X
+        pWheelSet->y = 240.0; // 観覧車の中心Y
+        pWheelSet->muki = 0.0;
+        pWheelSet->kind = 0;
+
+        // パラメータに観覧車の設定を保存
+        pWheelSet->param_d[0] = 220.0; // 半径 R (画面端すれすれ)
+        pWheelSet->param_i[0] = 12;    // ゴンドラ数
+        pWheelSet->param_i[1] = 8;     // スポーク数
+
+        pWheelSet->pEnemyShotHead = new sEnemyShot;
+        pWheelSet->pEnemyShotHead->prev = pWheelSet->pEnemyShotHead;
+        pWheelSet->pEnemyShotHead->next = pWheelSet->pEnemyShotHead;
+
+        pWheelSet->prev = enemyShotSetHead.prev;
+        pWheelSet->next = &enemyShotSetHead;
+        enemyShotSetHead.prev->next = pWheelSet;
+        enemyShotSetHead.prev = pWheelSet;
+
+        // 展開予告音
+        if (CheckSoundMem(sound_enemyCharge)) StopSoundMem(sound_enemyCharge);
+        PlaySoundMem(sound_enemyCharge, DX_PLAYTYPE_BACK);
     }
 }

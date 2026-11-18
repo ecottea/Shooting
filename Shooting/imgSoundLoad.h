@@ -2,6 +2,8 @@
 
 #include <vector>
 
+constexpr double DX_PI_2 = DX_PI / 2;
+
 constexpr int COL_VAR = 9;
 
 // ---------- 画像管理用の構造体とグローバル変数 ----------
