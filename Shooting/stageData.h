@@ -1551,7 +1551,6 @@ extern void EnemyPat_FerrisWheel_Claude();
 extern void EnemyPat_FerrisWheel_Qwen();
 extern void EnemyPat_FerrisWheel_MetaAI();
 extern void EnemyPat_FerrisWheel_Zai();
-*/
 extern void EnemyPat_BoubaKikiEffect_DeepSeek();
 extern void EnemyPat_BoubaKikiEffect_ChatGPT();
 extern void EnemyPat_BoubaKikiEffect_Gemini();
@@ -1560,3 +1559,12 @@ extern void EnemyPat_BoubaKikiEffect_Claude();
 extern void EnemyPat_BoubaKikiEffect_Qwen();
 extern void EnemyPat_BoubaKikiEffect_MetaAI();
 extern void EnemyPat_BoubaKikiEffect_Zai();
+*/
+extern void EnemyPat_MasterSpark_DeepSeek();
+extern void EnemyPat_MasterSpark_ChatGPT();
+extern void EnemyPat_MasterSpark_Gemini();
+extern void EnemyPat_MasterSpark_Grok();
+extern void EnemyPat_MasterSpark_Claude();
+extern void EnemyPat_MasterSpark_Qwen();
+extern void EnemyPat_MasterSpark_MetaAI();
+extern void EnemyPat_MasterSpark_Zai();
