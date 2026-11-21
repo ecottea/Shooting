@@ -1559,7 +1559,6 @@ extern void EnemyPat_BoubaKikiEffect_Claude();
 extern void EnemyPat_BoubaKikiEffect_Qwen();
 extern void EnemyPat_BoubaKikiEffect_MetaAI();
 extern void EnemyPat_BoubaKikiEffect_Zai();
-*/
 extern void EnemyPat_MasterSpark_DeepSeek();
 extern void EnemyPat_MasterSpark_ChatGPT();
 extern void EnemyPat_MasterSpark_Gemini();
@@ -1568,3 +1567,12 @@ extern void EnemyPat_MasterSpark_Claude();
 extern void EnemyPat_MasterSpark_Qwen();
 extern void EnemyPat_MasterSpark_MetaAI();
 extern void EnemyPat_MasterSpark_Zai();
+*/
+extern void EnemyPat_Boomerang_DeepSeek();
+extern void EnemyPat_Boomerang_ChatGPT();
+extern void EnemyPat_Boomerang_Gemini();
+extern void EnemyPat_Boomerang_Grok();
+extern void EnemyPat_Boomerang_Claude();
+extern void EnemyPat_Boomerang_Qwen();
+extern void EnemyPat_Boomerang_MetaAI();
+extern void EnemyPat_Boomerang_Zai();
