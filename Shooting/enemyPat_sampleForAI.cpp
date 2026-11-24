@@ -6,8 +6,7 @@ static void ShotScatter(sEnemyShotSet* pEnemyShotSet)
     sEnemyShot* pEnemyShot;
     if (pEnemyShotSet->count == 0) {
         // 使える効果音一覧: sound_enemyShot_light, sound_enemyShot_medium, sound_enemyShot_heavy, sound_enemyShot_extreme, sound_enemyCharge(予告音)
-        if (CheckSoundMem(sound_enemyShot_medium)) StopSoundMem(sound_enemyShot_medium);
-        PlaySoundMem(sound_enemyShot_medium, DX_PLAYTYPE_BACK);
+        StopAndPlaySoundMem(sound_enemyShot_medium);
         
         for (int i = 0; i < 9; i++) {
             pEnemyShot = new sEnemyShot;

@@ -351,3 +351,9 @@ void loadStageBGM(int stageIndex)
         stageData[stageIndex].bgmHandle = handle;
     }
 }
+
+void StopAndPlaySoundMem(int soundHandle)
+{
+    if (CheckSoundMem(soundHandle)) StopSoundMem(soundHandle);
+    PlaySoundMem(soundHandle, DX_PLAYTYPE_BACK);
+}

@@ -51,3 +51,4 @@ extern int bgm_masterpiece;
 
 void imgSoundLoad();
 void loadStageBGM(int stageIndex);
+void StopAndPlaySoundMem(int soundHandle);
