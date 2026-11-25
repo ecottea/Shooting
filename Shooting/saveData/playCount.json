@@ -1,12 +1,12 @@
 {
-    "ChatGPT194": 10,
-    "Claude194": 15,
-    "DeepSeek194": 13,
-    "Gemini194": 28,
-    "Grok194": 8,
-    "MetaAI194": 1,
-    "Qwen194": 2,
-    "Zai194": 20,
+    "ChatGPT195": 33,
+    "Claude195": 50,
+    "DeepSeek195": 8,
+    "Gemini195": 3,
+    "Grok195": 32,
+    "MetaAI195": 3,
+    "Qwen195": 12,
+    "Zai195": 6,
     "sample": 755,
-    "tmp": 7520
+    "tmp": 7560
 }

@@ -1591,7 +1591,6 @@ extern void EnemyPat_GenkoTenkyoku_Claude();
 extern void EnemyPat_GenkoTenkyoku_Qwen();
 extern void EnemyPat_GenkoTenkyoku_MetaAI();
 extern void EnemyPat_GenkoTenkyoku_Zai();
-*/
 extern void EnemyPat_PrinceRupertsDrop_DeepSeek();
 extern void EnemyPat_PrinceRupertsDrop_ChatGPT();
 extern void EnemyPat_PrinceRupertsDrop_Gemini();
@@ -1600,3 +1599,12 @@ extern void EnemyPat_PrinceRupertsDrop_Claude();
 extern void EnemyPat_PrinceRupertsDrop_Qwen();
 extern void EnemyPat_PrinceRupertsDrop_MetaAI();
 extern void EnemyPat_PrinceRupertsDrop_Zai();
+*/
+extern void EnemyPat_YamatoTorras_DeepSeek();
+extern void EnemyPat_YamatoTorras_ChatGPT();
+extern void EnemyPat_YamatoTorras_Gemini();
+extern void EnemyPat_YamatoTorras_Grok();
+extern void EnemyPat_YamatoTorras_Claude();
+extern void EnemyPat_YamatoTorras_Qwen();
+extern void EnemyPat_YamatoTorras_MetaAI();
+extern void EnemyPat_YamatoTorras_Zai();
