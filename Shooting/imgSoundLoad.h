@@ -10,7 +10,7 @@ constexpr int COL_VAR = 9;
 struct ImageData {
     int    handle = -1;
     double mag = 1.0;
-    bool   rotatable = false;
+    int    type = 0;
     double radiusX = 0.0;
     double radiusY = 0.0;
 };
@@ -31,6 +31,7 @@ extern int img_enemyShotScale[COL_VAR];
 extern int img_enemyShotDiamond[COL_VAR];
 extern int img_enemyShotMediumOval[COL_VAR];
 extern int img_enemyShotLaser[COL_VAR];
+extern int img_enemyShotCard[COL_VAR];
 
 extern int sound_menuCursor;
 extern int sound_enemyShot_light;

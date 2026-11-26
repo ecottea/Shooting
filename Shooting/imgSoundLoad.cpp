@@ -27,6 +27,7 @@ int img_enemyShotScale[COL_VAR];
 int img_enemyShotDiamond[COL_VAR];
 int img_enemyShotMediumOval[COL_VAR];
 int img_enemyShotLaser[COL_VAR];
+int img_enemyShotCard[COL_VAR];
 
 int sound_menuCursor;
 int sound_enemyShot_light;
@@ -50,7 +51,7 @@ static std::unordered_map<std::string, int> bgmCache;
 
 // ---------- 単一画像読み込み ----------
 static bool LoadSingleImage(const char* filename, int* idBuf,
-    double mag, bool rotatable, double radiusX, double radiusY)
+    double mag, int type, double radiusX, double radiusY)
 {
     int h = LoadGraph(filename);
     if (h == -1) return false;
@@ -59,7 +60,7 @@ static bool LoadSingleImage(const char* filename, int* idBuf,
     imageData.resize(id + 1);
     imageData[id].handle = h;
     imageData[id].mag = mag;
-    imageData[id].rotatable = rotatable;
+    imageData[id].type = type;
     imageData[id].radiusX = radiusX;
     imageData[id].radiusY = radiusY;
 
@@ -70,7 +71,7 @@ static bool LoadSingleImage(const char* filename, int* idBuf,
 // ---------- 分割画像読み込み（idBuf にID配列を返す） ----------
 static bool LoadDivImages(const char* filename, int allNum, int xNum, int yNum,
     int xSize, int ySize, int* idBuf,
-    double mag, bool rotatable, double radiusX, double radiusY)
+    double mag, int type, double radiusX, double radiusY)
 {
     // 一時的にハンドル配列を確保
     int* handles = new int[allNum];
@@ -101,7 +102,7 @@ static bool LoadDivImages(const char* filename, int allNum, int xNum, int yNum,
         idBuf[i] = id;
         imageData[id].handle = handles[i];
         imageData[id].mag = mag;
-        imageData[id].rotatable = rotatable;
+        imageData[id].type = type;
         imageData[id].radiusX = radiusX;
         imageData[id].radiusY = radiusY;
     }
@@ -111,7 +112,7 @@ static bool LoadDivImages(const char* filename, int allNum, int xNum, int yNum,
 
 // ---------- カラー弾8種読み込み（白→白、黒→色付き） ----------
 static bool LoadColoredShotsEx(const char* monoFileName, int width, int height,
-    int* idBuf, double mag, bool rotatable, double radiusX, double radiusY)
+    int* idBuf, double mag, int type, double radiusX, double radiusY)
 {
     int srcSoft = LoadSoftImage(monoFileName);
     if (srcSoft == -1) return false;
@@ -161,7 +162,7 @@ static bool LoadColoredShotsEx(const char* monoFileName, int width, int height,
         idBuf[i] = id;
         imageData[id].handle = h;
         imageData[id].mag = mag;
-        imageData[id].rotatable = rotatable;
+        imageData[id].type = type;
         imageData[id].radiusX = radiusX;
         imageData[id].radiusY = radiusY;
     }
@@ -183,7 +184,7 @@ fail:
 
 // ---------- カラー弾8種読み込み（黒→黒、グレー→色付き、白→白） ----------
 static bool LoadColoredShotsEx2(const char* monoFileName, int width, int height,
-    int* idBuf, double mag, bool rotatable, double radiusX, double radiusY)
+    int* idBuf, double mag, int type, double radiusX, double radiusY)
 {
     int srcSoft = LoadSoftImage(monoFileName);
     if (srcSoft == -1) return false;
@@ -251,7 +252,7 @@ static bool LoadColoredShotsEx2(const char* monoFileName, int width, int height,
         idBuf[i] = id;
         imageData[id].handle = h;
         imageData[id].mag = mag;
-        imageData[id].rotatable = rotatable;
+        imageData[id].type = type;
         imageData[id].radiusX = radiusX;
         imageData[id].radiusY = radiusY;
     }
@@ -273,23 +274,24 @@ fail:
 void imgSoundLoad()
 {
     // 画像読み込み
-    LoadSingleImage("assets/images/player.png", &img_player, 1.0, false, 2.3, 2.3);
+    LoadSingleImage("assets/images/player.png", &img_player, 1.0, 0, 2.3, 2.3);
 
-    LoadSingleImage("assets/images/playerShot.png", &img_playerShot, 1.0, false, 22.3, 22.3);
+    LoadSingleImage("assets/images/playerShot.png", &img_playerShot, 1.0, 0, 22.3, 22.3);
 
-    LoadSingleImage("assets/images/enemy.png", &img_enemy, 1.0, false, 37.7, 37.7);
-    LoadSingleImage("assets/images/enemyDestroyed.png", &img_enemyDestroyed, 1.0, false, 37.7, 37.7);
-    LoadSingleImage("assets/images/enemy2.png", &img_enemy2, 1.0, false, 37.7, 37.7);
-    LoadSingleImage("assets/images/enemyDestroyed2.png", &img_enemyDestroyed2, 1.0, false, 37.7, 37.7);
+    LoadSingleImage("assets/images/enemy.png", &img_enemy, 1.0, 0, 37.7, 37.7);
+    LoadSingleImage("assets/images/enemyDestroyed.png", &img_enemyDestroyed, 1.0, 0, 37.7, 37.7);
+    LoadSingleImage("assets/images/enemy2.png", &img_enemy2, 1.0, 0, 37.7, 37.7);
+    LoadSingleImage("assets/images/enemyDestroyed2.png", &img_enemyDestroyed2, 1.0, 0, 37.7, 37.7);
 
-    LoadColoredShotsEx("assets/images/enemyShotSmallBall.png", 30, 30, img_enemyShotSmallBall, 0.3, false, 2.5, 2.5);
-    LoadColoredShotsEx("assets/images/enemyShotMediumBall.png", 32, 32, img_enemyShotMediumBall, 0.65, false, 7.0, 7.0);
-    LoadColoredShotsEx("assets/images/enemyShotLargeBall.png", 70, 70, img_enemyShotLargeBall, 1.0, false, 20.0, 20.0);
-    LoadColoredShotsEx("assets/images/enemyShotBullet.png", 29, 14, img_enemyShotBullet, 0.5, true, 5.0, 2.0);
-    LoadColoredShotsEx("assets/images/enemyShotScale.png", 32, 24, img_enemyShotScale, 0.5, true, 4.0, 3.0);
-    LoadColoredShotsEx("assets/images/enemyShotDiamond.png", 32, 16, img_enemyShotDiamond, 0.5, true, 4.5, 2.5);
-    LoadColoredShotsEx("assets/images/enemyShotMediumOval.png", 256, 171, img_enemyShotMediumOval, 0.091, true, 10.5, 7.0);
-    LoadColoredShotsEx("assets/images/enemyShotLaser.png", 256, 16, img_enemyShotLaser, 0.5, true, 64.0, 4.0);
+    LoadColoredShotsEx("assets/images/enemyShotSmallBall.png", 30, 30, img_enemyShotSmallBall, 0.3, 0, 2.5, 2.5);
+    LoadColoredShotsEx("assets/images/enemyShotMediumBall.png", 32, 32, img_enemyShotMediumBall, 0.65, 0, 7.0, 7.0);
+    LoadColoredShotsEx("assets/images/enemyShotLargeBall.png", 70, 70, img_enemyShotLargeBall, 1.0, 0, 20.0, 20.0);
+    LoadColoredShotsEx("assets/images/enemyShotBullet.png", 29, 14, img_enemyShotBullet, 0.5, 1, 5.0, 2.0);
+    LoadColoredShotsEx("assets/images/enemyShotScale.png", 32, 24, img_enemyShotScale, 0.5, 1, 4.0, 3.0);
+    LoadColoredShotsEx("assets/images/enemyShotDiamond.png", 32, 16, img_enemyShotDiamond, 0.5, 1, 4.5, 2.5);
+    LoadColoredShotsEx("assets/images/enemyShotMediumOval.png", 256, 171, img_enemyShotMediumOval, 0.091, 1, 10.5, 7.0);
+    LoadColoredShotsEx("assets/images/enemyShotLaser.png", 256, 16, img_enemyShotLaser, 0.5, 1, 64.0, 4.0);
+    LoadColoredShotsEx("assets/images/enemyShotCard.png", 350, 250, img_enemyShotCard, 0.045, 2, 7.0, 5.0);
 
     // 効果音読み込み
     sound_menuCursor = LoadSoundMem("assets/sounds/menuCursor.wav");

@@ -1,268 +1,219 @@
-﻿// enemyPat_Tmp.cpp
-// 水分子(H2O)をモチーフにした弾幕パターン
+﻿#include "DxLib.h"
+#include "gv.h"
+#include "imgSoundLoad.h"
+#include <math.h>
 
-static void ShotWaterMolecule(sEnemyShotSet* pSet)
+// 飛鉢「伝説の飛空円盤」
+// 円形レール上を進む札弾を、3箇所から同時に展開する。
+// 難易度はHard/Lunatic相当の弾数を採用。
+
+static void FlyingSaucerShot(sEnemyShotSet* pEnemyShotSet)
 {
-    // param_i[0]: 0=分子状態, 1=解離状態
-    // param_d[0]: 全体回転角度
+    // 1回の発射で、3つの円盤状の弾幕を生成する。
+    if (pEnemyShotSet->count == 0) {
+        const int bulletNum = pEnemyShotSet->param_i[0];
+        const int waveIndex = pEnemyShotSet->param_i[1];
+        const int phase = pEnemyShotSet->param_i[2];
+        const int color = pEnemyShotSet->param_i[3];
+        const int aimMode = (waveIndex % 4 == 1 || waveIndex % 4 == 2);
 
-    if (pSet->count == 0) {
-        StopAndPlaySoundMem(sound_enemyShot_light);
-
-        // リスト追加用ラムダ式
-        auto addShot = [&](sEnemyShot* shot) {
-            shot->prev = pSet->pEnemyShotHead->prev;
-            shot->next = pSet->pEnemyShotHead;
-            pSet->pEnemyShotHead->prev->next = shot;
-            pSet->pEnemyShotHead->prev = shot;
+        const double fixedAngle[3][3] = {
+            { 0.92, 1.57, 2.22 },
+            { 0.92, 1.57, 2.22 },
+            { 0.92, 1.57, 2.22 }
         };
 
-        pSet->param_d[0] = 0.0; // 回転角度初期化
-        double angle = pSet->muki + pSet->param_d[0];
+        for (int source = 0; source < 3; source++) {
+            // ボスの左右と中央に発射位置を設ける。
+            double startX = pEnemyShotSet->x + (source - 1) * 112.0;
+            double startY = pEnemyShotSet->y + (source == 1 ? 38.0 : 66.0);
 
-        // 酸素原子 (中心核)
-        sEnemyShot* pO = new sEnemyShot;
-        pO->x = pSet->x;
-        pO->y = pSet->y;
-        pO->kind = img_enemyShotLargeBall[4]; // 大玉, 青
-        pO->param_i[0] = 1; // 1=酸素
-        pO->muki = 0.0;
-        pO->speed = 0.0;
-        addShot(pO);
-
-        // 水素原子 1
-        sEnemyShot* pH1 = new sEnemyShot;
-        double hAngle1 = angle - (104.5 / 2.0) * DX_PI / 180.0;
-        pH1->x = pSet->x + cos(hAngle1) * 35.0;
-        pH1->y = pSet->y + sin(hAngle1) * 35.0;
-        pH1->kind = img_enemyShotSmallBall[6]; // 小玉, 白
-        pH1->param_i[0] = 2; // 2=水素1
-        pH1->muki = 0.0;
-        pH1->speed = 0.0;
-        addShot(pH1);
-
-        // 水素原子 2
-        sEnemyShot* pH2 = new sEnemyShot;
-        double hAngle2 = angle + (104.5 / 2.0) * DX_PI / 180.0;
-        pH2->x = pSet->x + cos(hAngle2) * 35.0;
-        pH2->y = pSet->y + sin(hAngle2) * 35.0;
-        pH2->kind = img_enemyShotSmallBall[6]; // 小玉, 白
-        pH2->param_i[0] = 3; // 3=水素2
-        pH2->muki = 0.0;
-        pH2->speed = 0.0;
-        addShot(pH2);
-
-        // 結合線 1 (酸素 - 水素1)
-        sEnemyShot* pB1 = new sEnemyShot;
-        pB1->x = (pO->x + pH1->x) / 2.0;
-        pB1->y = (pO->y + pH1->y) / 2.0;
-        pB1->muki = atan2(pH1->y - pO->y, pH1->x - pO->x);
-        pB1->kind = img_enemyShotLaser[3]; // 短レーザー, シアン
-        pB1->param_i[0] = 9; // 9=結合線1
-        pB1->speed = 0.0;
-        addShot(pB1);
-
-        // 結合線 2 (酸素 - 水素2)
-        sEnemyShot* pB2 = new sEnemyShot;
-        pB2->x = (pO->x + pH2->x) / 2.0;
-        pB2->y = (pO->y + pH2->y) / 2.0;
-        pB2->muki = atan2(pH2->y - pO->y, pH2->x - pO->x);
-        pB2->kind = img_enemyShotLaser[3]; // 短レーザー, シアン
-        pB2->param_i[0] = 10; // 10=結合線2
-        pB2->speed = 0.0;
-        addShot(pB2);
-    }
-
-    // 状態遷移: 一定時間(360フレーム)経過で解離 (HP条件は削除)
-    if (pSet->param_i[0] == 0 && pSet->count > 360) {
-        pSet->param_i[0] = 1; // 解離状態へ
-        StopAndPlaySoundMem(sound_enemyShot_medium);
-
-        sEnemyShot* pShot = pSet->pEnemyShotHead->next;
-        while (pShot != pSet->pEnemyShotHead) {
-            if (pShot->param_i[0] == 1) { // 酸素
-                pShot->param_i[1] = 1; // 追尾開始フラグ
-                pShot->muki = atan2(player.y - pShot->y, player.x - pShot->x);
-                pShot->speed = 1.5; // 低速
+            double direction;
+            if (aimMode) {
+                // 自機狙いは発射時点の自機位置で固定する。
+                direction = atan2(player.y - startY, player.x - startX);
             }
-            else if (pShot->param_i[0] == 2 || pShot->param_i[0] == 3) { // 水素
-                pShot->speed = 5.0; // 高速拡散
+            else {
+                // 固定波は自機位置に依存しない。
+                direction = fixedAngle[waveIndex % 3][source];
+                if (waveIndex % 4 == 3) {
+                    if (source == 0) direction -= 0.18;
+                    if (source == 2) direction += 0.18;
+                }
             }
-            else if (pShot->param_i[0] == 9 || pShot->param_i[0] == 10) { // 結合線
-                // 結合が切れた演出として黒い小玉に変えて視界から事実上消す
-                pShot->kind = img_enemyShotSmallBall[7]; // 小玉, 黒
-                pShot->speed = 0.0;
+
+            const double centerSpeed = aimMode ? 0.78 + phase * 0.035 : 0.62 + phase * 0.025;
+            const double centerVx = cos(direction) * centerSpeed;
+            const double centerVy = sin(direction) * centerSpeed;
+            const double ringFrequency = 0.026 + phase * 0.0012;
+            const double ringSpin = ((source % 2) == 0 ? 1.0 : -1.0) * (0.0052 + phase * 0.00035);
+            const double radiusMin = 28.0;
+            const double radiusAmp = 70.0 + phase * 7.0;
+            const double phaseOffset = (waveIndex % 5) * 0.31 + source * 0.47;
+
+            for (int i = 0; i < bulletNum; i++) {
+                sEnemyShot* pEnemyShot = new sEnemyShot;
+                pEnemyShot->x = startX;
+                pEnemyShot->y = startY;
+                pEnemyShot->muki = direction;
+                pEnemyShot->speed = 0.0;
+                // 素材は中楕円弾。札弾に近い輪郭で、円周上でも視認しやすい。
+                pEnemyShot->kind = img_enemyShotCard[color];
+                pEnemyShot->margin = 240;
+
+                pEnemyShot->param_i[0] = i;
+                pEnemyShot->param_i[1] = bulletNum;
+                pEnemyShot->param_i[2] = source;
+                pEnemyShot->param_i[3] = phase;
+                pEnemyShot->param_d[0] = startX;
+                pEnemyShot->param_d[1] = startY;
+                pEnemyShot->param_d[2] = direction;
+                pEnemyShot->param_d[3] = phaseOffset;
+                pEnemyShot->param_d[4] = ringSpin;
+                pEnemyShot->param_d[5] = centerVx;
+                pEnemyShot->param_d[6] = centerVy;
+                pEnemyShot->param_d[7] = radiusMin * 5;
+                pEnemyShot->param_d[8] = radiusAmp;
+                pEnemyShot->param_d[9] = ringFrequency;
+
+                // sEnemyShot の双方向リスト末尾へ追加する。
+                pEnemyShot->prev = pEnemyShotSet->pEnemyShotHead->prev;
+                pEnemyShot->next = pEnemyShotSet->pEnemyShotHead;
+                pEnemyShotSet->pEnemyShotHead->prev->next = pEnemyShot;
+                pEnemyShotSet->pEnemyShotHead->prev = pEnemyShot;
             }
-            pShot = pShot->next;
         }
     }
 
-    // 弾の更新処理
-    sEnemyShot* pShot = pSet->pEnemyShotHead->next;
-    while (pShot != pSet->pEnemyShotHead) {
-        if (pSet->param_i[0] == 0) {
-            // --- 分子状態 ---
-            pSet->param_d[0] += 0.015; // ゆっくり回転
-            double angle = pSet->muki + pSet->param_d[0];
+    // 円の中心を前進させながら、半径を周期的に拡大・縮小させる。
+    // count はメインルーチン側で増加するため、この関数内では変更しない。
+    sEnemyShot* pShot = pEnemyShotSet->pEnemyShotHead->next;
+    while (pShot != pEnemyShotSet->pEnemyShotHead) {
+        const double age = (double)pShot->count;
+        const int index = pShot->param_i[0];
+        const int bulletNum = pShot->param_i[1];
+        const double startX = pShot->param_d[0];
+        const double startY = pShot->param_d[1];
+        const double phaseOffset = pShot->param_d[3];
+        const double spin = pShot->param_d[4];
+        const double centerVx = pShot->param_d[5];
+        const double centerVy = pShot->param_d[6];
+        const double radiusMin = pShot->param_d[7];
+        const double radiusAmp = pShot->param_d[8];
+        const double frequency = pShot->param_d[9];
 
-            sEnemyShot* pO = nullptr;
-            sEnemyShot* pH1 = nullptr;
-            sEnemyShot* pH2 = nullptr;
+        const double radiusPhase = age * frequency + phaseOffset;
+        const double radius = radiusMin + radiusAmp * (0.5 - 0.5 * cos(radiusPhase));
+        const double radiusVelocity = radiusAmp * 0.5 * frequency * sin(radiusPhase);
+        const double angle = (2.0 * DX_PI * index / bulletNum) + phaseOffset + spin * age;
 
-            if (pShot->param_i[0] == 1) {
-                pO = pShot;
-                pO->x = pSet->x;
-                pO->y = pSet->y;
+        const double centerX = startX + centerVx * age;
+        const double centerY = startY + centerVy * age;
+        const double cosAngle = cos(angle);
+        const double sinAngle = sin(angle);
 
-                // 酸素から定期的に全方位弾 (重弾)
-                if (pSet->count % 45 == 0) {
-                    for (int i = 0; i < 8; i++) {
-                        sEnemyShot* pNew = new sEnemyShot;
-                        pNew->x = pO->x;
-                        pNew->y = pO->y;
-                        pNew->muki = (i * 45.0) * DX_PI / 180.0 + pSet->param_d[0];
-                        pNew->speed = 2.0;
-                        pNew->kind = img_enemyShotMediumBall[0]; // 中玉, 赤
-                        pNew->param_i[0] = 0; // 一般弾
+        pShot->x = centerX + radius * cosAngle;
+        pShot->y = centerY + radius * sinAngle;
 
-                        pNew->prev = pSet->pEnemyShotHead->prev;
-                        pNew->next = pSet->pEnemyShotHead;
-                        pSet->pEnemyShotHead->prev->next = pNew;
-                        pSet->pEnemyShotHead->prev = pNew;
-                    }
-                }
-            }
-            else if (pShot->param_i[0] == 2) {
-                pH1 = pShot;
-                // 結合角 104.5度の半分を引く
-                double hAngle = angle - (104.5 / 2.0) * DX_PI / 180.0;
-                pH1->x = pSet->x + cos(hAngle) * 35.0;
-                pH1->y = pSet->y + sin(hAngle) * 35.0;
-
-                // 水素1からプレイヤー狙い撃ち (速弾)
-                if (pSet->count % 40 == 10) {
-                    sEnemyShot* pNew = new sEnemyShot;
-                    pNew->x = pH1->x;
-                    pNew->y = pH1->y;
-                    pNew->muki = atan2(player.y - pNew->y, player.x - pNew->x);
-                    pNew->speed = 4.0;
-                    pNew->kind = img_enemyShotSmallBall[1]; // 小玉, 黄
-                    pNew->param_i[0] = 0;
-
-                    pNew->prev = pSet->pEnemyShotHead->prev;
-                    pNew->next = pSet->pEnemyShotHead;
-                    pSet->pEnemyShotHead->prev->next = pNew;
-                    pSet->pEnemyShotHead->prev = pNew;
-                }
-            }
-            else if (pShot->param_i[0] == 3) {
-                pH2 = pShot;
-                // 結合角 104.5度の半分を足す
-                double hAngle = angle + (104.5 / 2.0) * DX_PI / 180.0;
-                pH2->x = pSet->x + cos(hAngle) * 35.0;
-                pH2->y = pSet->y + sin(hAngle) * 35.0;
-
-                // 水素2からプレイヤー狙い撃ち (速弾)
-                if (pSet->count % 40 == 30) {
-                    sEnemyShot* pNew = new sEnemyShot;
-                    pNew->x = pH2->x;
-                    pNew->y = pH2->y;
-                    pNew->muki = atan2(player.y - pNew->y, player.x - pNew->x);
-                    pNew->speed = 4.0;
-                    pNew->kind = img_enemyShotSmallBall[1]; // 小玉, 黄
-                    pNew->param_i[0] = 0;
-
-                    pNew->prev = pSet->pEnemyShotHead->prev;
-                    pNew->next = pSet->pEnemyShotHead;
-                    pSet->pEnemyShotHead->prev->next = pNew;
-                    pSet->pEnemyShotHead->prev = pNew;
-                }
-            }
-            else if (pShot->param_i[0] == 9 && pO && pH1) {
-                // 結合線1の位置と向きを毎フレーム更新
-                pShot->x = (pO->x + pH1->x) / 2.0;
-                pShot->y = (pO->y + pH1->y) / 2.0;
-                pShot->muki = atan2(pH1->y - pO->y, pH1->x - pO->x);
-            }
-            else if (pShot->param_i[0] == 10 && pO && pH2) {
-                // 結合線2の位置と向きを毎フレーム更新
-                pShot->x = (pO->x + pH2->x) / 2.0;
-                pShot->y = (pO->y + pH2->y) / 2.0;
-                pShot->muki = atan2(pH2->y - pO->y, pH2->x - pO->x);
-            }
-            else {
-                // 一般弾の移動
-                pShot->x += pShot->speed * cos(pShot->muki);
-                pShot->y += pShot->speed * sin(pShot->muki);
-            }
-        }
-        else {
-            // --- 解離状態 ---
-            if (pShot->param_i[0] == 1) { // 酸素 (低速追尾)
-                double targetMuki = atan2(player.y - pShot->y, player.x - pShot->x);
-                double diff = targetMuki - pShot->muki;
-                // 角度の正規化 (最短回転)
-                while (diff > DX_PI) diff -= 2.0 * DX_PI;
-                while (diff < -DX_PI) diff += 2.0 * DX_PI;
-                pShot->muki += diff * 0.04; // 徐々にプレイヤーへ向きを変える
-
-                pShot->x += pShot->speed * cos(pShot->muki);
-                pShot->y += pShot->speed * sin(pShot->muki);
-            }
-            else if (pShot->param_i[0] == 2 || pShot->param_i[0] == 3) { // 水素 (高速直進拡散)
-                pShot->x += pShot->speed * cos(pShot->muki);
-                pShot->y += pShot->speed * sin(pShot->muki);
-            }
-            else {
-                // 結合線などのその他弾はそのまま移動 (黒くしてspeed=0なのでその場に留まる)
-                pShot->x += pShot->speed * cos(pShot->muki);
-                pShot->y += pShot->speed * sin(pShot->muki);
-            }
-        }
+        // 楕円弾の向きを、円周上の移動方向（接線方向）に合わせる。
+        const double velocityX = centerVx + radiusVelocity * cosAngle - radius * spin * sinAngle;
+        const double velocityY = centerVy + radiusVelocity * sinAngle + radius * spin * cosAngle;
+        pShot->muki = atan2(velocityY, velocityX);
         pShot = pShot->next;
     }
 }
 
-// 敵本体のパターン (AI作成用関数名)
+static void AddFlyingSaucerSet(int phase, int waveIndex)
+{
+    // 青→水色→黄→紫相当（マゼンタ）→赤。
+    // 紫色の専用素材がないため、マゼンタを代用する。
+    static const int bulletCount[6] = { 24, 24, 26, 28, 30, 32 };
+    static const int bulletColor[6] = { 4, 3, 1, 5, 0, 0 };
+
+    sEnemyShotSet* pEnemyShotSet = new sEnemyShotSet;
+    pEnemyShotSet->count = 0;
+    pEnemyShotSet->patternFunc = FlyingSaucerShot;
+    pEnemyShotSet->x = enemy.x;
+    pEnemyShotSet->y = enemy.y;
+    pEnemyShotSet->kind = phase;
+    pEnemyShotSet->param_i[0] = bulletCount[phase];
+    pEnemyShotSet->param_i[1] = waveIndex;
+    pEnemyShotSet->param_i[2] = phase;
+    pEnemyShotSet->param_i[3] = bulletColor[phase];
+
+    pEnemyShotSet->pEnemyShotHead = new sEnemyShot;
+    pEnemyShotSet->pEnemyShotHead->prev = pEnemyShotSet->pEnemyShotHead;
+    pEnemyShotSet->pEnemyShotHead->next = pEnemyShotSet->pEnemyShotHead;
+
+    pEnemyShotSet->prev = enemyShotSetHead.prev;
+    pEnemyShotSet->next = &enemyShotSetHead;
+    enemyShotSetHead.prev->next = pEnemyShotSet;
+    enemyShotSetHead.prev = pEnemyShotSet;
+}
+
+// 敵本体のパターン
 void EnemyPat_Tmp()
 {
-    static int muki;
-    static int shot_count;
+    static int nextShotFrame;
+    static int waveIndex;
+    static int currentPhase;
+    static int frenzyStarted;
 
     if (count == 1) {
-        // ゲーム画面は 480x480
         enemy.x = 240.0;
-        enemy.y = 60.0;
+        enemy.y = 46.0;
         enemy.maxHp = enemy.hp = 200; // 200から変更しないこと
-        muki = 1;
-        shot_count = 0;
+
+        nextShotFrame = 70;
+        waveIndex = 0;
+        currentPhase = -1;
+        frenzyStarted = 0;
+
+        if (CheckSoundMem(sound_enemyCharge)) StopSoundMem(sound_enemyCharge);
+        PlaySoundMem(sound_enemyCharge, DX_PLAYTYPE_BACK);
     }
     else {
-        // 左右の往復移動
-        enemy.x += 1.2 * (double)muki;
-        if (enemy.x > 400.0 || enemy.x < 80.0) {
-            muki *= -1;
-        }
+        // ボスは画面上部を緩やかに往復する。
+        enemy.x = 240.0 + 74.0 * sin(count * 0.006);
+        enemy.y = 46.0 + 9.0 * sin(count * 0.011);
     }
 
-    // 一定間隔(180フレーム)で水分子弾幕セットを生成
-    if (count % 180 == 1) {
-        sEnemyShotSet* pEnemyShotSet = new sEnemyShotSet;
-        pEnemyShotSet->count = 0;
-        pEnemyShotSet->patternFunc = ShotWaterMolecule;
-        pEnemyShotSet->x = enemy.x;
-        pEnemyShotSet->y = enemy.y + 20.0;
-        pEnemyShotSet->muki = DX_PI / 2.0; // 下向きを基準に回転開始
-        pEnemyShotSet->kind = shot_count++;
-        pEnemyShotSet->param_i[0] = 0; // 初期状態は分子状態
+    // HPによる攻撃段階。Hard/Lunatic相当の段階境界を使用する。
+    int phase = 0;
+    if (enemy.hp * 100 <= enemy.maxHp * 70) phase = 1;
+    if (enemy.hp * 100 <= enemy.maxHp * 55) phase = 2;
+    if (enemy.hp * 100 <= enemy.maxHp * 40) phase = 3;
+    if (enemy.hp * 100 <= enemy.maxHp * 30) phase = 4;
 
-        pEnemyShotSet->pEnemyShotHead = new sEnemyShot;
-        pEnemyShotSet->pEnemyShotHead->prev = pEnemyShotSet->pEnemyShotHead;
-        pEnemyShotSet->pEnemyShotHead->next = pEnemyShotSet->pEnemyShotHead;
+    // 原作の制限時間120秒・残り33秒で始まる発狂を、60fps換算で再現。
+    if (count >= 87 * 60) phase = 5;
 
-        pEnemyShotSet->prev = enemyShotSetHead.prev;
-        pEnemyShotSet->next = &enemyShotSetHead;
-        enemyShotSetHead.prev->next = pEnemyShotSet;
-        enemyShotSetHead.prev = pEnemyShotSet;
+    if (phase != currentPhase) {
+        if (phase == 5 && frenzyStarted == 0) {
+            frenzyStarted = 1;
+            if (CheckSoundMem(sound_enemyShot_extreme)) StopSoundMem(sound_enemyShot_extreme);
+            PlaySoundMem(sound_enemyShot_extreme, DX_PLAYTYPE_BACK);
+        }
+        currentPhase = phase;
+    }
+
+    // 発射間隔：青300、水250、黄230、紫200、赤150、発狂150フレーム。
+    static const int fireInterval[6] = { 300, 250, 230, 200, 150, 150 };
+
+    if (count >= nextShotFrame) {
+        AddFlyingSaucerSet(phase, waveIndex);
+        waveIndex++;
+
+        // 1つの波につき効果音を1回だけ鳴らす。
+        if (phase == 5) {
+            if (CheckSoundMem(sound_enemyShot_extreme)) StopSoundMem(sound_enemyShot_extreme);
+            PlaySoundMem(sound_enemyShot_extreme, DX_PLAYTYPE_BACK);
+        }
+        else {
+            if (CheckSoundMem(sound_enemyShot_heavy)) StopSoundMem(sound_enemyShot_heavy);
+            PlaySoundMem(sound_enemyShot_heavy, DX_PLAYTYPE_BACK);
+        }
+
+        nextShotFrame = count + fireInterval[phase];
     }
 }

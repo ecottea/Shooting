@@ -66,83 +66,100 @@ void enemyShotDisp()
 	unsigned int tasColor = 0;
 	if (g_isTasMode) {
 		SetDrawBlendMode(DX_BLENDMODE_ALPHA, 196);
-		tasColor = GetColor(255, 255, 255); // 色は好みに合わせて変更してください（ここでは赤）
+		tasColor = GetColor(255, 255, 255);
 	}
-	
-	//SetDrawBlendMode(DX_BLENDMODE_ADD, 255); // 眩しくしたい場合
 
 	sEnemyShotSet* pEnemyShotSet = enemyShotSetHead.next;
 	while (pEnemyShotSet != &enemyShotSetHead) {
 		sEnemyShot* pEnemyShot = pEnemyShotSet->pEnemyShotHead->next;
 		while (pEnemyShot != pEnemyShotSet->pEnemyShotHead) {
 
+			int type = imageData[pEnemyShot->kind].type;
+
 			if (g_isTasMode) {
 				// ==========================================
 				// TASモード：敵弾画像の代わりに当たり判定を描画
 				// ==========================================
-
-				// ここでは「敵弾自身の当たり判定サイズ」を設定しています。
 				double rx = imageData[pEnemyShot->kind].radiusX;
 				double ry = imageData[pEnemyShot->kind].radiusY;
 
-				// 【補足】
-				// enemyShotHit() の計算と同様に、「自機の中心がここに入ったら被弾する」という
-				// 実際の判定領域（プレイヤーの半径を加算したサイズ）を描画したい場合は、
-				// 以下の2行のコメントアウトを外してください。
+				// 実際の判定領域（自機半径加算）で描きたい場合はこちら
 				// rx += imageData[img_player].radiusX;
 				// ry += imageData[img_player].radiusY;
 
-				if (!imageData[pEnemyShot->kind].rotatable) {
-					// 回転しない弾は DxLib 標準の DrawOval で描画
-					DrawOval(GAME_AREA_X + (int)pEnemyShot->x, (int)pEnemyShot->y, (int)rx, (int)ry, tasColor, TRUE);
+				if (type == 0) {
+					// 回転しない楕円弾
+					DrawOval(GAME_AREA_X + (int)pEnemyShot->x, (int)pEnemyShot->y,
+						(int)rx, (int)ry, tasColor, TRUE);
 				}
-				else {
-					// 弾が回転する場合、DxLib に傾いた楕円を描画する標準関数がないため
-					// 中心から頂点へ三角形(DrawTriangle)を敷き詰めて扇形で近似描画する
+				else if (type == 1) {
+					// 回転する楕円弾：三角形を敷き詰めて近似描画
 					int cx = (int)pEnemyShot->x;
 					int cy = (int)pEnemyShot->y;
 					double muki = pEnemyShot->muki;
 
-					const int DIV = 32; // 分割数（数値を大きくするとより滑らかな円になります）
+					const int DIV = 32;
 					double c = cos(muki);
 					double s = sin(muki);
 
-					// DX_PI は DxLib で定義されている円周率の定数
 					for (int i = 0; i < DIV; i++) {
 						double a1 = DX_PI * 2.0 * i / DIV;
 						double a2 = DX_PI * 2.0 * (i + 1) / DIV;
 
-						// ローカル座標での頂点
 						double lx1 = rx * cos(a1);
 						double ly1 = ry * sin(a1);
 						double lx2 = rx * cos(a2);
 						double ly2 = ry * sin(a2);
 
-						// muki に合わせて回転させたワールド座標
 						int px1 = cx + (int)(lx1 * c - ly1 * s);
 						int py1 = cy + (int)(lx1 * s + ly1 * c);
 						int px2 = cx + (int)(lx2 * c - ly2 * s);
 						int py2 = cy + (int)(lx2 * s + ly2 * c);
 
-						// 三角形を描画して塗りつぶす
-						DrawTriangle(GAME_AREA_X + cx, cy, GAME_AREA_X + px1, py1, GAME_AREA_X + px2, py2, tasColor, TRUE);
+						DrawTriangle(GAME_AREA_X + cx, cy,
+							GAME_AREA_X + px1, py1,
+							GAME_AREA_X + px2, py2,
+							tasColor, TRUE);
 					}
+				}
+				else if (type == 2) {
+					// ==========================================
+					// 矩形弾：4隅を muki で回転し、三角形2枚で塗りつぶす
+					// ==========================================
+					int cx = (int)pEnemyShot->x;
+					int cy = (int)pEnemyShot->y;
+					double c = cos(pEnemyShot->muki);
+					double s = sin(pEnemyShot->muki);
+
+					// ローカル座標系での4隅（左上→右上→右下→左下）
+					double lx[4] = { -rx,  rx, rx, -rx };
+					double ly[4] = { -ry, -ry, ry,  ry };
+
+					int px[4], py[4];
+					for (int i = 0; i < 4; i++) {
+						px[i] = cx + (int)(lx[i] * c - ly[i] * s);
+						py[i] = cy + (int)(lx[i] * s + ly[i] * c);
+					}
+
+					DrawTriangle(GAME_AREA_X + px[0], py[0],
+						GAME_AREA_X + px[1], py[1],
+						GAME_AREA_X + px[2], py[2],
+						tasColor, TRUE);
+					DrawTriangle(GAME_AREA_X + px[0], py[0],
+						GAME_AREA_X + px[2], py[2],
+						GAME_AREA_X + px[3], py[3],
+						tasColor, TRUE);
 				}
 			}
 			else {
 				// ==========================================
 				// 通常モード：従来通りの画像描画
+				// （type==1 と type==2 は muki で回転、type==0 は回転なし）
 				// ==========================================
-				if (!imageData[pEnemyShot->kind].rotatable) {
-					DrawRotaGraph(GAME_AREA_X + (int)pEnemyShot->x, (int)pEnemyShot->y,
-						imageData[pEnemyShot->kind].mag, 0.0,
-						imageData[pEnemyShot->kind].handle, TRUE, FALSE);
-				}
-				else {
-					DrawRotaGraph(GAME_AREA_X + (int)pEnemyShot->x, (int)pEnemyShot->y,
-						imageData[pEnemyShot->kind].mag, pEnemyShot->muki,
-						imageData[pEnemyShot->kind].handle, TRUE, FALSE);
-				}
+				double angle = (type == 0) ? 0.0 : pEnemyShot->muki;
+				DrawRotaGraph(GAME_AREA_X + (int)pEnemyShot->x, (int)pEnemyShot->y,
+					imageData[pEnemyShot->kind].mag, angle,
+					imageData[pEnemyShot->kind].handle, TRUE, FALSE);
 			}
 
 			pEnemyShot = pEnemyShot->next;
@@ -150,8 +167,6 @@ void enemyShotDisp()
 
 		pEnemyShotSet = pEnemyShotSet->next;
 	}
-
-	//SetDrawBlendMode(DX_BLENDMODE_NOBLEND, 0);
 
 	// 描画が終わったらブレンドモードを元に戻す
 	if (g_isTasMode) {
@@ -169,12 +184,10 @@ void enemyShotHit()
 			double dx = player.x - pEnemyShot->x;
 			double dy = player.y - pEnemyShot->y;
 
-			// 弾の半径（画像に登録されたもの＋マージン）
-			double rx = imageData[pEnemyShot->kind].radiusX + imageData[img_player].radiusX;
-			double ry = imageData[pEnemyShot->kind].radiusY + imageData[img_player].radiusY;
+			int type = imageData[pEnemyShot->kind].type;
 
-			// 弾が回転する場合は逆回転してローカル座標系に変換
-			if (imageData[pEnemyShot->kind].rotatable) {
+			// 回転する弾（楕円・矩形）は逆回転してローカル座標系に変換
+			if (type == 1 || type == 2) {
 				double c = cos(-pEnemyShot->muki);
 				double s = sin(-pEnemyShot->muki);
 				double lx = dx * c - dy * s;
@@ -183,8 +196,45 @@ void enemyShotHit()
 				dy = ly;
 			}
 
-			// 楕円の内側かで簡易判定
-			if ((dx * dx) / (rx * rx) + (dy * dy) / (ry * ry) < 1.0) {
+			bool isHit = false;
+
+			if (type == 2) {
+				// ==========================================
+				// 矩形弾：円（プレイヤー）と矩形（弾）の厳密な当たり判定
+				// ==========================================
+				// 矩形の半辺（ローカル座標系）
+				double hx = imageData[pEnemyShot->kind].radiusX;
+				double hy = imageData[pEnemyShot->kind].radiusY;
+
+				// プレイヤーは円として扱う（radiusX == radiusY を想定）
+				double pr = imageData[img_player].radiusX;
+
+				// プレイヤー中心に最も近い矩形上の点（各軸を [-h, h] にクランプ）
+				double cx = dx < -hx ? -hx : (dx > hx ? hx : dx);
+				double cy = dy < -hy ? -hy : (dy > hy ? hy : dy);
+
+				// 最近接点とプレイヤー中心との距離の二乗
+				double ex = dx - cx;
+				double ey = dy - cy;
+				double dist2 = ex * ex + ey * ey;
+
+				if (dist2 < pr * pr) {
+					isHit = true;
+				}
+			}
+			else {
+				// ==========================================
+				// 楕円弾：従来通り（半径を加算した楕円で近似判定）
+				// ==========================================
+				double rx = imageData[pEnemyShot->kind].radiusX + imageData[img_player].radiusX;
+				double ry = imageData[pEnemyShot->kind].radiusY + imageData[img_player].radiusY;
+
+				if ((dx * dx) / (rx * rx) + (dy * dy) / (ry * ry) < 1.0) {
+					isHit = true;
+				}
+			}
+
+			if (isHit) {
 				if (CheckSoundMem(sound_playerDestroyed)) StopSoundMem(sound_playerDestroyed);
 				PlaySoundMem(sound_playerDestroyed, DX_PLAYTYPE_BACK);
 
