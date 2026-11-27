@@ -1,219 +1,201 @@
-﻿#include "DxLib.h"
+﻿// ============================================================
+//  enemyPat_tmp.cpp
+//  弾幕パターン「タンポポ・ブロウ」(開花 → 綿毛化 → 風に散る種)
+//
+//  [コンセプト]
+//    タンポポの「開花 → 綿毛になって風に飛ばされる」という一生を
+//    1回の攻撃ループとして表現する。
+//
+//  [流れ]
+//    つぼみ  : 敵は茎のようにゆらゆら揺れている。揺れは風と同位相なので
+//              敵の傾きが「風の予報」になる。開花45フレーム前に予告音。
+//    開花    : 敵の周囲へ黄の大玉16発(外周)と橙の中玉16発(内周)を
+//              渦を描きつつ放射。減速弾なので花びらが空中で静止し、
+//              二重の花が咲く(外周 約79px / 内周 約50px、約83フレームで開き切る)。
+//    綿毛化  : セット開始150フレーム後、花びらをその場で白い弾に差し替える。
+//              外周→白の中玉(種)、内周→白の小玉(綿毛の塵)。花がふわっと崩れる。
+//    散布    : 綿毛は 画面共通の横風(サイン波・約4秒周期で反転) +
+//              個体ごとの揺れ + ごく弱い自機狙い を受けながらゆっくり落下する。
+//              風の反転タイミングを読んで避けるのがこの弾幕の攻略鍵。
+//
+//  [素材の選択] (enemyPat_sampleForAI.cpp の素材一覧から抜粋)
+//    弾   : 大玉[黄]  = 花びらの外周 (20x20 の大玉が花弁の塊に見える)
+//           中玉[橙]  = 花びらの内周 (中心ほど濃い色 = タンポポの中心部)
+//           中玉[白]  = 綿毛の種     (外周の花びらが変化)
+//           小玉[白]  = 綿毛の塵     (内周の花びらが変化)
+//           ※ 銃弾/鱗弾/菱形弾/カード弾/短レーザーは形状が直線的・機械的で
+//             花・綿毛の柔らかさに出ないため不使用
+//    音   : sound_enemyCharge     = 開花の予告
+//           sound_enemyShot_heavy = 開花(花が弾ける)
+//           sound_enemyShot_light = 綿毛化(ふわっと崩れる)
+//    色   : 添字1=黄(花びら) / 添字8=橙(内周) / 添字6=白(綿毛)
+//
+//  [設計上の注意]
+//    - count / pEnemyShotSet->count / pEnemyShot->count のインクリメントと
+//      画面外に出た弾の消去はメインルーチンが行うため、ここでは一切行わない。
+//      全ての弾は最終的に画面外へ流出して自動消去される設計にしている。
+//    - 弾を途中で消す(寿命で消す)こともしないため、綿毛の尾(冠毛)の残滓弾は
+//      実装せず、粒の違う2種類の綿毛 + 個体揺れでふわふら感を表現した。
+//    - GetRand(x) は 0〜x の x+1 種類を返すので範囲指定の際は注意
+//      (例: 0.25 + GetRand(30)/100.0 は 0.25〜0.55 になる)。
+// ============================================================
+
+#include "DxLib.h"
 #include "gv.h"
 #include "imgSoundLoad.h"
 #include <math.h>
 
-// 飛鉢「伝説の飛空円盤」
-// 円形レール上を進む札弾を、3箇所から同時に展開する。
-// 難易度はHard/Lunatic相当の弾数を採用。
+// ---- 調整用パラメータ ----
+static const double ENEMY_BASE_X = 240.0;  // 敵の左右揺れの中心
+static const double ENEMY_Y = 110.0;  // 敵のy (半径約80の花が画面内に収まる高さ)
+static const double ENEMY_SWAY = 22.0;   // 敵の左右揺れ幅 (風と同位相 = 風の予報)
 
-static void FlyingSaucerShot(sEnemyShotSet* pEnemyShotSet)
+static const int    BLOOM_CYCLE = 240;    // 開花の周期(フレーム) = 4秒
+static const int    BUD_FRAMES = 121-60;    // 周期内で開花するフレーム(冒頭のつぼみ期間を兼ねる)
+static const int    CHARGE_LEAD = 45;     // 開花の何フレーム前に予告音を鳴らすか
+
+static const int    FLUFF_FRAME = 150;    // セット開始から綿毛化までのフレーム
+
+static const double WIND_OMEGA = 0.026;  // 風の角速度(周期 ≒ 242フレーム ≒ 4秒)
+static const double WIND_STR = 1.1;    // 風の強さ(毎フレームの最大横流れ)
+
+// ---- 花びらのリングを1周分生成する ----
+// num        : 弾数
+// angleOffset: 開始角度 (内周は半ピッチずらして二重の花にする)
+// speed0     : 初速
+// radius     : 減速して静止する距離 (= 花びらの半径)
+// swirl      : 開花中の渦 (毎フレーム muki に加算する量)
+// kindImg    : 弾の画像ハンドル (配列の添字で色を選ぶ)
+// ring       : リング番号 (0=外周/1=内周。綿毛化後の弾種分岐に使用)
+static void SpawnPetalRing(sEnemyShotSet* pSet, int num, double angleOffset,
+    double speed0, double radius, double swirl,
+    int kindImg, int ring)
 {
-    // 1回の発射で、3つの円盤状の弾幕を生成する。
+    for (int i = 0; i < num; i++) {
+        sEnemyShot* pEnemyShot = new sEnemyShot;
+
+        pEnemyShot->x = pSet->x;
+        pEnemyShot->y = pSet->y;
+        pEnemyShot->muki = angleOffset + i * (DX_PI * 2.0 / num);
+        pEnemyShot->speed = speed0;
+        pEnemyShot->kind = kindImg;
+
+        pEnemyShot->param_i[0] = 0;                      // 状態 0=花びら(減速中) 1=綿毛
+        pEnemyShot->param_i[1] = ring;
+
+        // 幾何級数減速: 初速speed0・減衰率rの総移動距離は speed0/(1-r) なので
+        // r = 1 - speed0/radius とすると丁度 radius の距離で静止する
+        pEnemyShot->param_d[0] = 1.0 - speed0 / radius;
+
+        // GetRand(x) は 0〜x の x+1 種類を返すので注意！
+        pEnemyShot->param_d[1] = GetRand(360) / 180.0 * DX_PI;  // 綿毛の個体揺れの位相
+        pEnemyShot->param_d[2] = 0.25 + GetRand(30) / 100.0;    // 個体揺れの幅 0.25〜0.55
+        pEnemyShot->param_d[3] = 0.50 + GetRand(40) / 100.0;    // 綿毛の落下速度 0.50〜0.90
+        pEnemyShot->param_d[4] = swirl;
+
+        pEnemyShot->prev = pSet->pEnemyShotHead->prev;
+        pEnemyShot->next = pSet->pEnemyShotHead;
+        pSet->pEnemyShotHead->prev->next = pEnemyShot;
+        pSet->pEnemyShotHead->prev = pEnemyShot;
+    }
+}
+
+// ---- 弾幕: タンポポ・ブロウ (1セット = 1回の開花と、その綿毛の一生) ----
+static void ShotDandelion(sEnemyShotSet* pEnemyShotSet)
+{
+    // ---- 開花: 外周の花びら (黄の大玉16発) ----
     if (pEnemyShotSet->count == 0) {
-        const int bulletNum = pEnemyShotSet->param_i[0];
-        const int waveIndex = pEnemyShotSet->param_i[1];
-        const int phase = pEnemyShotSet->param_i[2];
-        const int color = pEnemyShotSet->param_i[3];
-        const int aimMode = (waveIndex % 4 == 1 || waveIndex % 4 == 2);
+        StopAndPlaySoundMem(sound_enemyShot_heavy);
+        // 渦の向きは開花ごとに左右交互 (kind には周期の通し番号が入っている)
+        double dir = (pEnemyShotSet->kind % 2 == 0) ? 1.0 : -1.0;
+        SpawnPetalRing(pEnemyShotSet, 16, 0.0, 4.5, 85.0*1.5, 0.008 * dir,
+            img_enemyShotLargeBall[1], 0);
+    }
 
-        const double fixedAngle[3][3] = {
-            { 0.92, 1.57, 2.22 },
-            { 0.92, 1.57, 2.22 },
-            { 0.92, 1.57, 2.22 }
-        };
+    // ---- 開花: 内周の花びら (橙の中玉16発・半ピッチずらし) ----
+    if (pEnemyShotSet->count == 14) {
+        double dir = (pEnemyShotSet->kind % 2 == 0) ? 1.0 : -1.0;
+        SpawnPetalRing(pEnemyShotSet, 16, DX_PI / 16.0, 3.4, 55.0*1.5, 0.011 * dir,
+            img_enemyShotMediumBall[8], 1);
+    }
 
-        for (int source = 0; source < 3; source++) {
-            // ボスの左右と中央に発射位置を設ける。
-            double startX = pEnemyShotSet->x + (source - 1) * 112.0;
-            double startY = pEnemyShotSet->y + (source == 1 ? 38.0 : 66.0);
-
-            double direction;
-            if (aimMode) {
-                // 自機狙いは発射時点の自機位置で固定する。
-                direction = atan2(player.y - startY, player.x - startX);
-            }
-            else {
-                // 固定波は自機位置に依存しない。
-                direction = fixedAngle[waveIndex % 3][source];
-                if (waveIndex % 4 == 3) {
-                    if (source == 0) direction -= 0.18;
-                    if (source == 2) direction += 0.18;
+    // ---- 綿毛化: 花びらをその場で白い弾に差し替える ----
+    if (pEnemyShotSet->count == FLUFF_FRAME) {
+        StopAndPlaySoundMem(sound_enemyShot_light);
+        sEnemyShot* pShot = pEnemyShotSet->pEnemyShotHead->next;
+        while (pShot != pEnemyShotSet->pEnemyShotHead) {
+            if (pShot->param_i[0] == 0) {
+                pShot->param_i[0] = 1;  // 花びら → 綿毛
+                if (pShot->param_i[1] == 0) {
+                    pShot->kind = img_enemyShotMediumBall[6];  // 外周の種 = 白中玉
+                }
+                else {
+                    pShot->kind = img_enemyShotSmallBall[6];   // 内周の塵 = 白小玉
                 }
             }
-
-            const double centerSpeed = aimMode ? 0.78 + phase * 0.035 : 0.62 + phase * 0.025;
-            const double centerVx = cos(direction) * centerSpeed;
-            const double centerVy = sin(direction) * centerSpeed;
-            const double ringFrequency = 0.026 + phase * 0.0012;
-            const double ringSpin = ((source % 2) == 0 ? 1.0 : -1.0) * (0.0052 + phase * 0.00035);
-            const double radiusMin = 28.0;
-            const double radiusAmp = 70.0 + phase * 7.0;
-            const double phaseOffset = (waveIndex % 5) * 0.31 + source * 0.47;
-
-            for (int i = 0; i < bulletNum; i++) {
-                sEnemyShot* pEnemyShot = new sEnemyShot;
-                pEnemyShot->x = startX;
-                pEnemyShot->y = startY;
-                pEnemyShot->muki = direction;
-                pEnemyShot->speed = 0.0;
-                // 素材は中楕円弾。札弾に近い輪郭で、円周上でも視認しやすい。
-                pEnemyShot->kind = img_enemyShotCard[color];
-                pEnemyShot->margin = 240;
-
-                pEnemyShot->param_i[0] = i;
-                pEnemyShot->param_i[1] = bulletNum;
-                pEnemyShot->param_i[2] = source;
-                pEnemyShot->param_i[3] = phase;
-                pEnemyShot->param_d[0] = startX;
-                pEnemyShot->param_d[1] = startY;
-                pEnemyShot->param_d[2] = direction;
-                pEnemyShot->param_d[3] = phaseOffset;
-                pEnemyShot->param_d[4] = ringSpin;
-                pEnemyShot->param_d[5] = centerVx;
-                pEnemyShot->param_d[6] = centerVy;
-                pEnemyShot->param_d[7] = radiusMin * 5;
-                pEnemyShot->param_d[8] = radiusAmp;
-                pEnemyShot->param_d[9] = ringFrequency;
-
-                // sEnemyShot の双方向リスト末尾へ追加する。
-                pEnemyShot->prev = pEnemyShotSet->pEnemyShotHead->prev;
-                pEnemyShot->next = pEnemyShotSet->pEnemyShotHead;
-                pEnemyShotSet->pEnemyShotHead->prev->next = pEnemyShot;
-                pEnemyShotSet->pEnemyShotHead->prev = pEnemyShot;
-            }
+            pShot = pShot->next;
         }
     }
 
-    // 円の中心を前進させながら、半径を周期的に拡大・縮小させる。
-    // count はメインルーチン側で増加するため、この関数内では変更しない。
+    // ---- 毎フレームの移動 ----
     sEnemyShot* pShot = pEnemyShotSet->pEnemyShotHead->next;
     while (pShot != pEnemyShotSet->pEnemyShotHead) {
-        const double age = (double)pShot->count;
-        const int index = pShot->param_i[0];
-        const int bulletNum = pShot->param_i[1];
-        const double startX = pShot->param_d[0];
-        const double startY = pShot->param_d[1];
-        const double phaseOffset = pShot->param_d[3];
-        const double spin = pShot->param_d[4];
-        const double centerVx = pShot->param_d[5];
-        const double centerVy = pShot->param_d[6];
-        const double radiusMin = pShot->param_d[7];
-        const double radiusAmp = pShot->param_d[8];
-        const double frequency = pShot->param_d[9];
-
-        const double radiusPhase = age * frequency + phaseOffset;
-        const double radius = radiusMin + radiusAmp * (0.5 - 0.5 * cos(radiusPhase));
-        const double radiusVelocity = radiusAmp * 0.5 * frequency * sin(radiusPhase);
-        const double angle = (2.0 * DX_PI * index / bulletNum) + phaseOffset + spin * age;
-
-        const double centerX = startX + centerVx * age;
-        const double centerY = startY + centerVy * age;
-        const double cosAngle = cos(angle);
-        const double sinAngle = sin(angle);
-
-        pShot->x = centerX + radius * cosAngle;
-        pShot->y = centerY + radius * sinAngle;
-
-        // 楕円弾の向きを、円周上の移動方向（接線方向）に合わせる。
-        const double velocityX = centerVx + radiusVelocity * cosAngle - radius * spin * sinAngle;
-        const double velocityY = centerVy + radiusVelocity * sinAngle + radius * spin * cosAngle;
-        pShot->muki = atan2(velocityY, velocityX);
+        if (pShot->param_i[0] == 0) {
+            // 花びら: 渦を巻きながら減速して静止し、花の形になる
+            pShot->muki += pShot->param_d[4];
+            pShot->speed *= pShot->param_d[0];
+            if (pShot->speed < 0.05) pShot->speed = 0.0;
+            pShot->x += pShot->speed * cos(pShot->muki);
+            pShot->y += pShot->speed * sin(pShot->muki);
+        }
+        else {
+            // 綿毛: 画面共通の風 + 個体の揺れ + ごく弱い自機狙いでゆっくり落下
+            double wind = sin(count * WIND_OMEGA) * WIND_STR;   // 全セット共通の風(敵の揺れと同位相)
+            double sway = sin((pShot->count + pShot->param_d[1]) * 0.05) * pShot->param_d[2];
+            double aim = (player.x - pShot->x) * 0.001;        // わずかにプレイヤーへ寄る
+            pShot->x += wind + sway + aim;
+            pShot->y += pShot->param_d[3];
+        }
         pShot = pShot->next;
     }
 }
 
-static void AddFlyingSaucerSet(int phase, int waveIndex)
-{
-    // 青→水色→黄→紫相当（マゼンタ）→赤。
-    // 紫色の専用素材がないため、マゼンタを代用する。
-    static const int bulletCount[6] = { 24, 24, 26, 28, 30, 32 };
-    static const int bulletColor[6] = { 4, 3, 1, 5, 0, 0 };
-
-    sEnemyShotSet* pEnemyShotSet = new sEnemyShotSet;
-    pEnemyShotSet->count = 0;
-    pEnemyShotSet->patternFunc = FlyingSaucerShot;
-    pEnemyShotSet->x = enemy.x;
-    pEnemyShotSet->y = enemy.y;
-    pEnemyShotSet->kind = phase;
-    pEnemyShotSet->param_i[0] = bulletCount[phase];
-    pEnemyShotSet->param_i[1] = waveIndex;
-    pEnemyShotSet->param_i[2] = phase;
-    pEnemyShotSet->param_i[3] = bulletColor[phase];
-
-    pEnemyShotSet->pEnemyShotHead = new sEnemyShot;
-    pEnemyShotSet->pEnemyShotHead->prev = pEnemyShotSet->pEnemyShotHead;
-    pEnemyShotSet->pEnemyShotHead->next = pEnemyShotSet->pEnemyShotHead;
-
-    pEnemyShotSet->prev = enemyShotSetHead.prev;
-    pEnemyShotSet->next = &enemyShotSetHead;
-    enemyShotSetHead.prev->next = pEnemyShotSet;
-    enemyShotSetHead.prev = pEnemyShotSet;
-}
-
-// 敵本体のパターン
+// ---- 敵本体のパターン ----
 void EnemyPat_Tmp()
 {
-    static int nextShotFrame;
-    static int waveIndex;
-    static int currentPhase;
-    static int frenzyStarted;
-
     if (count == 1) {
-        enemy.x = 240.0;
-        enemy.y = 46.0;
+        // ゲーム画面は 480x480
+        enemy.x = ENEMY_BASE_X;
+        enemy.y = ENEMY_Y;
         enemy.maxHp = enemy.hp = 200; // 200から変更しないこと
-
-        nextShotFrame = 70;
-        waveIndex = 0;
-        currentPhase = -1;
-        frenzyStarted = 0;
-
-        if (CheckSoundMem(sound_enemyCharge)) StopSoundMem(sound_enemyCharge);
-        PlaySoundMem(sound_enemyCharge, DX_PLAYTYPE_BACK);
     }
     else {
-        // ボスは画面上部を緩やかに往復する。
-        enemy.x = 240.0 + 74.0 * sin(count * 0.006);
-        enemy.y = 46.0 + 9.0 * sin(count * 0.011);
+        // 茎のようにゆらゆら揺れる。風と同位相なので敵の傾きが「風の予報」になる
+        enemy.x = ENEMY_BASE_X + sin(count * WIND_OMEGA) * ENEMY_SWAY;
     }
 
-    // HPによる攻撃段階。Hard/Lunatic相当の段階境界を使用する。
-    int phase = 0;
-    if (enemy.hp * 100 <= enemy.maxHp * 70) phase = 1;
-    if (enemy.hp * 100 <= enemy.maxHp * 55) phase = 2;
-    if (enemy.hp * 100 <= enemy.maxHp * 40) phase = 3;
-    if (enemy.hp * 100 <= enemy.maxHp * 30) phase = 4;
-
-    // 原作の制限時間120秒・残り33秒で始まる発狂を、60fps換算で再現。
-    if (count >= 87 * 60) phase = 5;
-
-    if (phase != currentPhase) {
-        if (phase == 5 && frenzyStarted == 0) {
-            frenzyStarted = 1;
-            if (CheckSoundMem(sound_enemyShot_extreme)) StopSoundMem(sound_enemyShot_extreme);
-            PlaySoundMem(sound_enemyShot_extreme, DX_PLAYTYPE_BACK);
-        }
-        currentPhase = phase;
+    // 開花の予告音
+    if (count % BLOOM_CYCLE == BUD_FRAMES - CHARGE_LEAD) {
+        StopAndPlaySoundMem(sound_enemyCharge);
     }
 
-    // 発射間隔：青300、水250、黄230、紫200、赤150、発狂150フレーム。
-    static const int fireInterval[6] = { 300, 250, 230, 200, 150, 150 };
+    // 開花 (弾セットの生成)
+    if (count % BLOOM_CYCLE == BUD_FRAMES) {
+        sEnemyShotSet* pEnemyShotSet = new sEnemyShotSet;
+        pEnemyShotSet->count = 0;
+        pEnemyShotSet->patternFunc = ShotDandelion;
+        pEnemyShotSet->x = enemy.x;                 // 開花の中心はその瞬間の敵位置
+        pEnemyShotSet->y = enemy.y + 10.0;
+        pEnemyShotSet->muki = 0.0;
+        pEnemyShotSet->kind = count / BLOOM_CYCLE;  // 周期の通し番号(渦の左右交互に使用)
 
-    if (count >= nextShotFrame) {
-        AddFlyingSaucerSet(phase, waveIndex);
-        waveIndex++;
+        pEnemyShotSet->pEnemyShotHead = new sEnemyShot;
+        pEnemyShotSet->pEnemyShotHead->prev = pEnemyShotSet->pEnemyShotHead;
+        pEnemyShotSet->pEnemyShotHead->next = pEnemyShotSet->pEnemyShotHead;
 
-        // 1つの波につき効果音を1回だけ鳴らす。
-        if (phase == 5) {
-            if (CheckSoundMem(sound_enemyShot_extreme)) StopSoundMem(sound_enemyShot_extreme);
-            PlaySoundMem(sound_enemyShot_extreme, DX_PLAYTYPE_BACK);
-        }
-        else {
-            if (CheckSoundMem(sound_enemyShot_heavy)) StopSoundMem(sound_enemyShot_heavy);
-            PlaySoundMem(sound_enemyShot_heavy, DX_PLAYTYPE_BACK);
-        }
-
-        nextShotFrame = count + fireInterval[phase];
+        pEnemyShotSet->prev = enemyShotSetHead.prev;
+        pEnemyShotSet->next = &enemyShotSetHead;
+        enemyShotSetHead.prev->next = pEnemyShotSet;
+        enemyShotSetHead.prev = pEnemyShotSet;
     }
 }

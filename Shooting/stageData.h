@@ -1607,7 +1607,6 @@ extern void EnemyPat_YamatoTorras_Claude();
 extern void EnemyPat_YamatoTorras_Qwen();
 extern void EnemyPat_YamatoTorras_MetaAI();
 extern void EnemyPat_YamatoTorras_Zai();
-*/
 extern void EnemyPat_WaterMolecule_DeepSeek();
 extern void EnemyPat_WaterMolecule_ChatGPT();
 extern void EnemyPat_WaterMolecule_Gemini();
@@ -1616,3 +1615,12 @@ extern void EnemyPat_WaterMolecule_Claude();
 extern void EnemyPat_WaterMolecule_Qwen();
 extern void EnemyPat_WaterMolecule_MetaAI();
 extern void EnemyPat_WaterMolecule_Zai();
+*/
+extern void EnemyPat_Dandelion_DeepSeek();
+extern void EnemyPat_Dandelion_ChatGPT();
+extern void EnemyPat_Dandelion_Gemini();
+extern void EnemyPat_Dandelion_Grok();
+extern void EnemyPat_Dandelion_Claude();
+extern void EnemyPat_Dandelion_Qwen();
+extern void EnemyPat_Dandelion_MetaAI();
+extern void EnemyPat_Dandelion_Zai();
