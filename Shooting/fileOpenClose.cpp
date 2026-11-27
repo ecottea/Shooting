@@ -16,6 +16,30 @@
 
 using json = nlohmann::json;
 
+// 既存のステージ記録を読み込み、現在定義されていないステージのデータも保持する
+static json loadExistingStageJson(const char* filePath)
+{
+    json j = json::object();
+
+    std::ifstream ifs(filePath);
+    if (!ifs.is_open())
+        return j;
+
+    try
+    {
+        ifs >> j;
+        if (!j.is_object())
+            j = json::object();
+    }
+    catch (...)
+    {
+        // 読み込みに失敗した場合は空のオブジェクトから作成する
+        j = json::object();
+    }
+
+    return j;
+}
+
 void fileOpen()
 {
     // まず全ステージのベストタイムをデフォルト値（59999）で初期化
@@ -65,7 +89,8 @@ void fileOpen()
 
 void fileClose()
 {
-    json j = json::object();
+    // 既存データを引き継いでから、現在存在するステージの記録だけを更新する
+    json j = loadExistingStageJson("saveData/bestTime.json");
 
     for (int i = 0; i < stageDataSize; i++)
     {
@@ -215,7 +240,8 @@ void loadPlayCount()
 
 void savePlayCount()
 {
-    json j = json::object();
+    // 既存データを引き継いでから、現在存在するステージのプレイ回数だけを更新する
+    json j = loadExistingStageJson("saveData/playCount.json");
     for (int i = 0; i < stageDataSize; i++)
         j[stageData[i].stageId] = stageData[i].playCount;
 
