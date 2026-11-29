@@ -1623,7 +1623,6 @@ extern void EnemyPat_Dandelion_Claude();
 extern void EnemyPat_Dandelion_Qwen();
 extern void EnemyPat_Dandelion_MetaAI();
 extern void EnemyPat_Dandelion_Zai();
-*/
 extern void EnemyPat_CardOnly_DeepSeek();
 extern void EnemyPat_CardOnly_ChatGPT();
 extern void EnemyPat_CardOnly_Gemini();
@@ -1632,3 +1631,12 @@ extern void EnemyPat_CardOnly_Claude();
 extern void EnemyPat_CardOnly_Qwen();
 extern void EnemyPat_CardOnly_MetaAI();
 extern void EnemyPat_CardOnly_Zai();
+*/
+extern void EnemyPat_Karakusa_DeepSeek();
+extern void EnemyPat_Karakusa_ChatGPT();
+extern void EnemyPat_Karakusa_Gemini();
+extern void EnemyPat_Karakusa_Grok();
+extern void EnemyPat_Karakusa_Claude();
+extern void EnemyPat_Karakusa_Qwen();
+extern void EnemyPat_Karakusa_MetaAI();
+extern void EnemyPat_Karakusa_Zai();
