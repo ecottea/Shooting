@@ -1,246 +1,225 @@
-﻿// enemyPat_karakusa.cpp
+﻿// ============================================================
+//  enemyPat_amplifyEcho.cpp
+//  東方神霊廟 2面BOSS 幽谷響子
+//  山彦「アンプリファイエコー」(Hard / Lunatic) の再現実装
 //
-// 弾幕『唐草弾・蔓渦(つるうず)』――唐草模様をモチーフにした弾幕パターン
+//  【原作の仕組み(調査結果)】
+//   ・響子はまず画面の外側へ向かって弾(鱗弾)を連続的に放つ
+//   ・画面の外へ消えた弾は、しばらくすると画面の端から「こだま」として
+//     反射して戻ってくる (=遠距離の山彦)
+//   ・Easy/Normal の「ロングレンジエコー」と同枠で、Hard/Lunatic の
+//     「アンプリファイエコー」は戻ってくるこだまが「増幅」しており、
+//     帰還時にさらに弾が飛び散って画面が火の網になる
 //
-// ▼ 構成(すべて既存の汎用弾の組み合わせで表現。新規素材は不要)
-//   蔦(つる) : 緑の小玉。「仮想ペン」がS字波に沿って降下しながら弾を落とす。
-//               落とされた弾はすべて同じゆるい速度で下へ流れるため、描かれた
-//               S字曲線が巻物のように丸ごと下へスクロールする。
-//               位相180°ずらした2本で植え、唐草特有の絡み合いを作る。
-//   葉       : シアンの中玉。蔓のペンが進行方向の左右対称の位置にペアで落とす。
-//   巻きひげ : 白の小玉。仮想ペンが減速しながら旋回して渦を点描し、
-//               30frame溜めてから「開花」して渦の玉が一斉に外へ飛び散る。
-//               巻く方向は左右対称かつvolleyごとに交互(蔓の巻きひげは交互に巻く)。
-//   花       : マゼンタの大玉。渦の出発点に置かれ、開花の合図を兼ねてゆっくり流れる。
+//  【実装方法】
+//   ・EnemyPat_Tmp() が一定間隔で「咆哮」のセットを生成する
+//   ・セットのパターン関数 ShotAmplifyEcho() が、弾を画面の外
+//     (端から REFLECT_MARGIN = 12px 先) まで飛ばしてから反射させ帰還させる
+//     ※ メインルーチンは画面外へ margin(=20px) 出た弾を自動消去するため、
+//        12px 先で反射させれば消される前にこだまとして戻せる
+//   ・画面内へ帰還した瞬間にこだま弾(分身)を増幅発生させる
+//     「戻ってきた音が大きくなる」= 弾数が増える+弾速が上がる、で表現
+//   ・放射中はシアン、帰還後はマゼンタ、こだまは白と色を変え、
+//     どの段階の弾か見分けやすくしている
 //
-// ▼ 使用した素材(enemyPat_sampleForAI.cpp の一覧から抜粋)
-//   弾 : img_enemyShotSmallBall[2](緑=茎)  img_enemyShotSmallBall[6](白=巻きひげ)
-//        img_enemyShotMediumBall[3](シアン=葉)
-//        img_enemyShotLargeBall[5](マゼンタ=花)
-//        ※ 銃弾・鱗弾・菱形弾・中楕円弾・短レーザー・カード弾は、線や渦を
-//          「点描」で描き込むこの方式では不要のため不使用。
-//   音 : sound_enemyShot_light  … 蔓を植える時
-//        sound_enemyCharge      … 渦が溜まって開花を待つ時(予告)
-//        sound_enemyShot_medium … 開花の時
+//  【使用素材(enemyPat_sampleForAI.cpp の素材一覧から選定)】
+//   ・弾種: 鱗弾(4.0x3.0) … 原作のこの符卡で使われる弾。
+//           数が多くなる火の網を小さな弾で構成するのに適する。
+//           小玉は識別性が低く、大玉(20x20)は画面480x480では過大なため不採用。
+//           銃弾/菱形弾/中楕円弾/短レーザー/カード弾は音波・こだまの
+//           丸いイメージと合わないため不採用。
+//   ・弾の色: 3:シアン(放射中) → 5:マゼンタ(帰還・増幅後) → 6:白(こだま)
+//   ・効果音: sound_enemyCharge(開幕の予告音=声を溜める)
+//            sound_enemyShot_medium(咆哮=弾の放射)
+//            sound_enemyShot_light(こだまの帰還音・間引き再生)
+//   ・自由パラメータ: pEnemyShot->param_i[0]=弾の役割 / param_i[1]=こだま発生待ち
+//                    pEnemyShotSet->param_i[0]=こだま音の間引き用フレーム
 //
-// ▼ 仕様上の注意(本ファイル内では行わないこと)
-//   - count / pEnemyShotSet->count / pEnemyShot->count のインクリメントは
-//     メインルーチン側で行われる
-//   - 画面外へ出た弾の消去もメインルーチン側で行われる(margin=20)
-//   - GetRand(x) は 0〜x の x+1 種類を返す。範囲をずらす場合は
-//     「GetRand(2*r) - r」の形で呼ぶ(例: GetRand(4)-2 で -2〜+2)
-//
-// ▼ 適用方法
-//   このファイルをプロジェクトに追加し、他の敵パターンと同じ要領で
-//   EnemyPat_Tmp() を呼び出してください。乱数はリプレイのseedで再現できます。
+//  【仕様上の注意】
+//   ・count / pEnemyShotSet->count / pEnemyShot->count のインクリメントは
+//     メインルーチンが行う仕様のため、ここでは読み取りにのみ使用する
+//   ・画面外に出た弾の消去はメインルーチンが行うため、このファイルでは
+//     弾を delete しない(すべての弾は最終的に画面外へ出て自動消去される)
+//   ・GetRand(x) は 0 以上 x 以下の x+1 種類の整数を返すので、
+//     こだまの速度の乱数で使用する際は範囲に注意している
+// ============================================================
 
 #include "DxLib.h"
 #include "gv.h"
 #include "imgSoundLoad.h"
 #include <math.h>
 
-//----------------------------------------------------------------
-// 弾を生成してセットの弾リストの末尾に繋ぐ(リンク操作はサンプル準拠)
-//----------------------------------------------------------------
-static sEnemyShot* CreateShot(sEnemyShotSet* pEnemyShotSet)
+// ================= 調整用定数(ここをいじって難易度調整) =================
+#define WAVE_INTERVAL   50      // 咆哮(セット生成)の間隔(フレーム)
+#define WAVE_NUM        7*7       // 1回の咆哮で放つ弾の数
+#define WAVE_SPREAD     (DX_PI * 5.0 / 12.0) // 放射の扇の半角(75度)
+#define WAVE_SPEED      3.2     // 放射時の弾速
+#define REFLECT_MARGIN  12.0    // 画面端の外どこで反射させるか(margin=20より小さく!)
+#define AMPLIFY_RATE    1.35    // 反射(帰還)時の弾速の増幅率
+#define ECHO_NUM        2       // 帰還時に増幅して飛び出すこだま弾の数
+#define ECHO_ANGLE      (DX_PI / 7.0)        // こだまの広がり角
+#define ECHO_SPEED      1.6     // こだま弾の最低速度(乱数で若干ばらす)
+#define ECHO_SOUND_WAIT 12      // こだま音を鳴らす最小間隔(フレーム)
+
+// pEnemyShot->param_i[0] : 弾の役割
+#define ROLE_OUT    0           // 放射中(画面の外へ飛んでいく弾)
+#define ROLE_BACK   1           // 反射して帰還中(こだま発生待ち)
+#define ROLE_ECHO   2           // 増幅で生まれたこだま弾(反射しない)
+
+// 弾の色(0:赤 1:黄 2:緑 3:シアン 4:青 5:マゼンタ 6:白 7:黒 8:橙)
+#define COLOR_OUT   3           // シアン  = 放射中の弾
+#define COLOR_BACK  5           // マゼンタ = 帰還した弾(増幅後)
+#define COLOR_ECHO  6           // 白      = こだま(分身)
+
+// ================= 増幅: こだま弾(分身)の追加 =================
+// 帰還弾の位置に、進行方向の左右対称に広がるこだまをリスト末尾へ追加する
+static void SpawnEcho(sEnemyShotSet* pEnemyShotSet, double x, double y, double muki)
 {
-    sEnemyShot* pEnemyShot = new sEnemyShot;
-    pEnemyShot->prev = pEnemyShotSet->pEnemyShotHead->prev;
-    pEnemyShot->next = pEnemyShotSet->pEnemyShotHead;
-    pEnemyShotSet->pEnemyShotHead->prev->next = pEnemyShot;
-    pEnemyShotSet->pEnemyShotHead->prev = pEnemyShot;
-    return pEnemyShot;
-}
+    sEnemyShot* pEcho;
+    for (int i = 0; i < ECHO_NUM; i++) {
+        pEcho = new sEnemyShot;
+        pEcho->x = x;
+        pEcho->y = y;
+        // 帰還弾の進行方向を中心に左右対称へ広げる
+        pEcho->muki = muki + (i - (ECHO_NUM - 1) / 2.0) * (ECHO_ANGLE * 2.0 / ECHO_NUM);
+        // GetRand(80) は 0～80 の 81 種類を返す → 速度は 1.60～2.40 になる
+        pEcho->speed = ECHO_SPEED + GetRand(80) / 100.0;
+        pEcho->kind = img_enemyShotScale[COLOR_ECHO]; // 白の鱗弾
+        pEcho->param_i[0] = ROLE_ECHO; // こだまは反射も増幅もしない
 
-//----------------------------------------------------------------
-// 弾セットを生成して敵弾セットのリストの末尾に繋ぐ(リンク操作はサンプル準拠)
-//----------------------------------------------------------------
-static sEnemyShotSet* CreateShotSet(void (*patternFunc)(sEnemyShotSet*), double x, double y)
-{
-    sEnemyShotSet* pEnemyShotSet = new sEnemyShotSet;
-    pEnemyShotSet->count = 0;
-    pEnemyShotSet->patternFunc = patternFunc;
-    pEnemyShotSet->x = x;
-    pEnemyShotSet->y = y;
-    pEnemyShotSet->pEnemyShotHead = new sEnemyShot;
-    pEnemyShotSet->pEnemyShotHead->prev = pEnemyShotSet->pEnemyShotHead;
-    pEnemyShotSet->pEnemyShotHead->next = pEnemyShotSet->pEnemyShotHead;
-    pEnemyShotSet->prev = enemyShotSetHead.prev;
-    pEnemyShotSet->next = &enemyShotSetHead;
-    enemyShotSetHead.prev->next = pEnemyShotSet;
-    enemyShotSetHead.prev = pEnemyShotSet;
-    return pEnemyShotSet;
-}
-
-//----------------------------------------------------------------
-// 唐草の「蔓」: ペンがS字を描いて降下し、茎(緑小玉)と葉(シアン中玉)を落とす
-//   pEnemyShotSet->param_d[0] : S字の位相(もう1本の蔓とπずらして絡み合わせる)
-//----------------------------------------------------------------
-static void ShotKarakusaVine(sEnemyShotSet* pEnemyShotSet)
-{
-    const double SCROLL_SPD = 0.9;                    // 描いた模様全体が流れる速さ
-    const double PEN_SPD = 2.0*2;                    // ペンの移動速度
-    const double AMP = 35.0 * DX_PI / 180.0*2;   // S字の振れ幅
-    const double PERIOD = 120.0;                  // S字の周期(frame)
-    const int    DRAW_END = 240;                    // ペンが描画をやめるフレーム(画面下端付近)
-    const double LEAF_OFF = 16.0;                   // 茎から葉までのオフセット距離
-
-    // --- ペンを進める(下向き基準で左右に揺れるS字波に沿う) ---
-    double dir = DX_PI / 2.0
-        + AMP * sin(2.0 * DX_PI * pEnemyShotSet->count / PERIOD + pEnemyShotSet->param_d[0]);
-
-    if (pEnemyShotSet->count < DRAW_END) {
-        pEnemyShotSet->x += PEN_SPD * cos(dir);
-        pEnemyShotSet->y += PEN_SPD * sin(dir);
-
-        // 茎: 2frameごとに緑小玉を落とす(±2pxの揺らぎで手描き感を出す)
-        if (pEnemyShotSet->count % 2 == 0) {
-            sEnemyShot* pEnemyShot = CreateShot(pEnemyShotSet);
-            pEnemyShot->x = pEnemyShotSet->x + (GetRand(4) - 2)*2;  // GetRand(4)=0〜4 → -2〜+2
-            pEnemyShot->y = pEnemyShotSet->y;
-            pEnemyShot->muki = DX_PI / 2.0;
-            pEnemyShot->speed = SCROLL_SPD;
-            pEnemyShot->kind = img_enemyShotSmallBall[2];          // 緑小玉 = 茎
-        }
-
-        // 葉: 20frameごとに進行方向の左右対称の位置へシアン中玉のペアを落とす
-        if (pEnemyShotSet->count % 20 == 0) {
-            for (int side = -1; side <= 1; side += 2) {
-                sEnemyShot* pEnemyShot = CreateShot(pEnemyShotSet);
-                pEnemyShot->x = pEnemyShotSet->x + LEAF_OFF * cos(dir + side * DX_PI / 2.0);
-                pEnemyShot->y = pEnemyShotSet->y + LEAF_OFF * sin(dir + side * DX_PI / 2.0);
-                pEnemyShot->muki = DX_PI / 2.0;
-                pEnemyShot->speed = SCROLL_SPD;
-                pEnemyShot->kind = img_enemyShotMediumBall[3];     // シアン中玉 = 葉
-            }
-        }
-    }
-
-    // 落とした弾はすべて共通速度で下へ流れる → 描いた模様が丸ごとスクロールする
-    sEnemyShot* pShot = pEnemyShotSet->pEnemyShotHead->next;
-    while (pShot != pEnemyShotSet->pEnemyShotHead) {
-        pShot->x += pShot->speed * cos(pShot->muki);
-        pShot->y += pShot->speed * sin(pShot->muki);
-        pShot = pShot->next;
+        pEcho->prev = pEnemyShotSet->pEnemyShotHead->prev;
+        pEcho->next = pEnemyShotSet->pEnemyShotHead;
+        pEnemyShotSet->pEnemyShotHead->prev->next = pEcho;
+        pEnemyShotSet->pEnemyShotHead->prev = pEcho;
     }
 }
 
-//----------------------------------------------------------------
-// 唐草の「巻きひげ」: ペンが減速旋回して白小玉で渦を描き、溜めてから開花する
-//   pEnemyShotSet->x, y, muki : ペンの位置と向き(描画中は毎frame旋回・減速)
-//   pEnemyShotSet->param_i[0] : 巻く方向 +1/-1(左右で逆向き、volleyごとに交互)
-//   pEnemyShotSet->param_i[2] : 自身の左右(+1=右側。効果音を1回だけ鳴らす判定に使用)
-//   pEnemyShotSet->param_d[1] : ペンの現在速度(毎frame減衰)
-//   pEnemyShotSet->kind       : volley番号
-//   弾の param_i[1]==2        : 花(開花の対象外)
-//----------------------------------------------------------------
-static void ShotKarakusaTendril(sEnemyShotSet* pEnemyShotSet)
+// ================= 反射(こだまとして帰還する) =================
+// 位置と向きの反転は呼び出し側で行い、ここで「増幅」を適用する
+static void ReflectShot(sEnemyShot* pShot)
 {
-    const int    CURL_END = 46;                      // 渦を描き終えるフレーム
-    const int    BLOOM = CURL_END + 30;           // 開花フレーム(30frame溜める)
-    const double TURN = 5.0 * DX_PI / 180.0;     // ペンの1frameあたりの旋回角
-    const double DECAY = 0.955;                   // ペン速度の減衰率
-    const double DOT_SPD = 0.2;                     // 描画中の渦の玉の流れる速さ
-    const double BLOOM_SPD = 2.1;                     // 開花で飛び出す速さ
+    pShot->speed *= AMPLIFY_RATE;                     // 増幅: 音が大きくなる=速くなる
+    pShot->kind = img_enemyShotScale[COLOR_BACK];     // 帰還弾はマゼンタへ
+    pShot->param_i[0] = ROLE_BACK;
+    pShot->param_i[1] = 1;                            // 帰還時にこだまを発生させる
+}
 
-    // --- 花: 出発点にマゼンタ大玉を置く(開花の合図を兼ねてゆっくり流れる) ---
+// ================= 咆哮のセット: 放射→反射→増幅 =================
+static void ShotAmplifyEcho(sEnemyShotSet* pEnemyShotSet)
+{
+    sEnemyShot* pEnemyShot;
+
     if (pEnemyShotSet->count == 0) {
-        sEnemyShot* pEnemyShot = CreateShot(pEnemyShotSet);
-        pEnemyShot->x = pEnemyShotSet->x;
-        pEnemyShot->y = pEnemyShotSet->y;
-        pEnemyShot->muki = pEnemyShotSet->muki;
-        pEnemyShot->speed = 1.0;
-        pEnemyShot->kind = img_enemyShotLargeBall[5];  // マゼンタ大玉 = 花
-        pEnemyShot->param_i[1] = 2;                          // 花フラグ(開花対象外)
-    }
+        // 咆哮: プレイヤーとは逆の「画面の外側」へ扇状に鱗弾を放つ
+        StopAndPlaySoundMem(sound_enemyShot_medium);
 
-    // --- ペン: 減速しながら旋回し、2frameごとに白小玉を落として渦を点描する ---
-    if (pEnemyShotSet->count < CURL_END) {
-        pEnemyShotSet->muki += pEnemyShotSet->param_i[0] * TURN;
-        pEnemyShotSet->param_d[1] *= DECAY;
-        pEnemyShotSet->x += pEnemyShotSet->param_d[1] * cos(pEnemyShotSet->muki);
-        pEnemyShotSet->y += pEnemyShotSet->param_d[1] * sin(pEnemyShotSet->muki);
-
-        if (pEnemyShotSet->count % 2 == 0) {
-            sEnemyShot* pEnemyShot = CreateShot(pEnemyShotSet);
+        for (int i = 0; i < WAVE_NUM; i++) {
+            pEnemyShot = new sEnemyShot;
             pEnemyShot->x = pEnemyShotSet->x;
             pEnemyShot->y = pEnemyShotSet->y;
-            pEnemyShot->muki = DX_PI / 2.0;
-            pEnemyShot->speed = DOT_SPD;
-            pEnemyShot->kind = img_enemyShotSmallBall[6];       // 白小玉 = 巻きひげ
+            // 真上(-90度)を中心にした扇状(原作どおり画面外へ放つ)
+            pEnemyShot->muki = pEnemyShotSet->muki
+                + ((WAVE_NUM - 1) / -2.0 + i) * (WAVE_SPREAD * 2.0 / (WAVE_NUM - 1));
+            pEnemyShot->speed = WAVE_SPEED;
+            pEnemyShot->kind = img_enemyShotScale[COLOR_OUT]; // シアンの鱗弾
+            pEnemyShot->param_i[0] = ROLE_OUT;
+            pEnemyShot->param_i[1] = 0;
+
+            pEnemyShot->prev = pEnemyShotSet->pEnemyShotHead->prev;
+            pEnemyShot->next = pEnemyShotSet->pEnemyShotHead;
+            pEnemyShotSet->pEnemyShotHead->prev->next = pEnemyShot;
+            pEnemyShotSet->pEnemyShotHead->prev = pEnemyShot;
         }
     }
 
-    // --- 溜め: 開花を待つ30frame(予告音を鳴らす) ---
-    if (pEnemyShotSet->count == CURL_END) {
-        if (pEnemyShotSet->param_i[2] == 1) {
-            StopAndPlaySoundMem(sound_enemyCharge);              // volleyごとに1回
-        }
-    }
-
-    // --- 開花: 渦の玉がペンの最終位置(渦の中心)から一斉に外へ飛び出す ---
-    if (pEnemyShotSet->count == BLOOM) {
-        if (pEnemyShotSet->param_i[2] == 1) {
-            StopAndPlaySoundMem(sound_enemyShot_medium);         // volleyごとに1回
-        }
-        sEnemyShot* pShot = pEnemyShotSet->pEnemyShotHead->next;
-        while (pShot != pEnemyShotSet->pEnemyShotHead) {
-            if (pShot->param_i[1] == 0) {                        // 巻きひげの玉のみ(花は除く)
-                pShot->muki = atan2(pShot->y - pEnemyShotSet->y, pShot->x - pEnemyShotSet->x);
-                pShot->speed = BLOOM_SPD;
-            }
-            pShot = pShot->next;
-        }
-    }
-
-    // 移動(花は等速直線/渦の玉は描画中ゆっくり流れ、開花後はその方向へ直進)
+    // 弾の移動・反射・増幅処理
     sEnemyShot* pShot = pEnemyShotSet->pEnemyShotHead->next;
     while (pShot != pEnemyShotSet->pEnemyShotHead) {
         pShot->x += pShot->speed * cos(pShot->muki);
         pShot->y += pShot->speed * sin(pShot->muki);
+
+        if (pShot->param_i[0] == ROLE_OUT) {
+            // 放射中の弾だけが画面の外で反射する(=山彦のこだま)
+            // 左右の壁(x) / 奥(y) のどれか1面のみ反射し、残りは次フレームで判定
+            if (pShot->x < -REFLECT_MARGIN && cos(pShot->muki) < 0.0) {
+                pShot->x = -REFLECT_MARGIN;             // 左の谷の壁で反射
+                pShot->muki = DX_PI - pShot->muki;      // 水平成分を反転
+                ReflectShot(pShot);
+            }
+            else if (pShot->x > 480.0 + REFLECT_MARGIN && cos(pShot->muki) > 0.0) {
+                pShot->x = 480.0 + REFLECT_MARGIN;      // 右の谷の壁で反射
+                pShot->muki = DX_PI - pShot->muki;
+                ReflectShot(pShot);
+            }
+            else if (pShot->y < -REFLECT_MARGIN && sin(pShot->muki) < 0.0) {
+                pShot->y = -REFLECT_MARGIN;             // 奥(画面の外)で反射
+                pShot->muki = -pShot->muki;             // 垂直成分を反転
+                ReflectShot(pShot);
+            }
+        }
+        else if (pShot->param_i[0] == ROLE_BACK && pShot->param_i[1] == 1) {
+            // 帰還弾が画面内へ戻ってきた瞬間に、こだまを「増幅」させる
+            if (pShot->x >= 0.0 && pShot->x <= 480.0 && pShot->y >= 0.0 && pShot->y <= 480.0) {
+                pShot->param_i[1] = 0; // こだまの発生は1回だけ
+
+                SpawnEcho(pEnemyShotSet, pShot->x, pShot->y, pShot->muki);
+
+                // こだまの帰還音(毎フレーム鳴らないよう間引いて再生)
+                if (pEnemyShotSet->count - pEnemyShotSet->param_i[0] >= ECHO_SOUND_WAIT) {
+                    StopAndPlaySoundMem(sound_enemyShot_light);
+                    pEnemyShotSet->param_i[0] = pEnemyShotSet->count;
+                }
+            }
+        }
+
+        // 画面外へ出た弾の消去はメインルーチンが行うため、ここでは何もしない
         pShot = pShot->next;
     }
 }
 
-//----------------------------------------------------------------
-// 敵本体のパターン: ゆっくり左右に揺れながら、蔓2本と巻きひげを植え続ける
-//----------------------------------------------------------------
+// ================= 敵本体のパターン: 山彦「アンプリファイエコー」 =================
 void EnemyPat_Tmp()
 {
-    static int volley;
+    static int muki;       // 左右移動の向き
+    static int shot_count; // 咆哮した回数
 
     if (count == 1) {
+        // ゲーム画面は 480x480
         enemy.x = 240.0;
-        enemy.y = 40.0;
+        enemy.y = 40.0+100;
         enemy.maxHp = enemy.hp = 200; // 200から変更しないこと
-        volley = 0;
+        muki = 1;
+        shot_count = 0;
+
+        // 開幕の予告音(声を溜めているイメージ)
+        StopAndPlaySoundMem(sound_enemyCharge);
     }
     else {
-        // 480frame周期で±70pxに揺れ、唐草が流れる位置をゆっくり変える
-        enemy.x = 240.0 + 70.0 * sin(2.0 * DX_PI * count / 480.0);
+        // 響子は画面上部を往復する(位置によってこだまの帰還する壁が変わる)
+        enemy.x += 0.6 * (double)muki;
+        if (enemy.x > 400.0) muki = -1;
+        if (enemy.x < 80.0)  muki = 1;
     }
 
-    // --- 蔦: 250frameごとに位相180°違いの2本を植える(絡み合う唐草帯) ---
-    if (count % 190 == 1) {
-        StopAndPlaySoundMem(sound_enemyShot_light);
-        for (int i = 0; i < 2; i++) {
-            sEnemyShotSet* pEnemyShotSet = CreateShotSet(ShotKarakusaVine, enemy.x, enemy.y + 10.0);
-            pEnemyShotSet->param_d[0] = i * DX_PI;   // S字の位相差(0 と π)
-        }
-    }
+    // 一定間隔で「咆哮」のセットを生成する
+    if (count % WAVE_INTERVAL == 30) {
+        sEnemyShotSet* pEnemyShotSet = new sEnemyShotSet;
+        pEnemyShotSet->count = 0;
+        pEnemyShotSet->patternFunc = ShotAmplifyEcho;
+        pEnemyShotSet->x = enemy.x;
+        pEnemyShotSet->y = enemy.y + 10.0;
+        // 放射の基準方向は真上(=プレイヤーと逆の画面外側)
+        pEnemyShotSet->muki = -DX_PI / 2.0;
+        pEnemyShotSet->kind = shot_count++;
+        pEnemyShotSet->alive = 600; // こだまの帰還が続くため存在保証は長めに確保
 
-    // --- 巻きひげ: 150frameごとに左右1本ずつ、巻く方向はvolleyごとに交互 ---
-    if (count % 80 == 1) {
-        for (int side = -1; side <= 1; side += 2) {
-            sEnemyShotSet* pEnemyShotSet = CreateShotSet(ShotKarakusaTendril,
-                enemy.x + side * 95.0 + GetRand(16) - 8, // GetRand(16)=0〜16 → -8〜+8
-                enemy.y + 55.0);
-            pEnemyShotSet->muki = (side > 0) ? DX_PI * 0.25 : DX_PI * 0.75;   // 外側下向きから巻き始める
-            pEnemyShotSet->param_i[0] = -side * ((volley % 2 == 0) ? 1 : -1); // 巻く方向(左右対称&交互)
-            pEnemyShotSet->param_i[2] = side;                                 // 効果音判定用(右側=+1)
-            pEnemyShotSet->param_d[1] = 4.0;                                  // ペン初速
-            pEnemyShotSet->kind = volley;
-        }
-        volley++;
+        pEnemyShotSet->pEnemyShotHead = new sEnemyShot;
+        pEnemyShotSet->pEnemyShotHead->prev = pEnemyShotSet->pEnemyShotHead;
+        pEnemyShotSet->pEnemyShotHead->next = pEnemyShotSet->pEnemyShotHead;
+
+        pEnemyShotSet->prev = enemyShotSetHead.prev;
+        pEnemyShotSet->next = &enemyShotSetHead;
+        enemyShotSetHead.prev->next = pEnemyShotSet;
+        enemyShotSetHead.prev = pEnemyShotSet;
     }
 }
