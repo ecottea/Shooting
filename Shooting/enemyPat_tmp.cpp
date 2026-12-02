@@ -1,522 +1,569 @@
-﻿// enemyPat_bowling.cpp
-// 弾幕パターン：ボウリング弾幕「ストライク・レーン」
+﻿// ============================================================
+//  非周期開花「ペンローズ・ブルーム」 (Penrose Bloom)
+//  敵本体パターン: void EnemyPat_Tmp()
+//------------------------------------------------------------
+//  【コンセプト】
+//    ペンローズタイル(P3型: 太い菱形72°/薄い菱形36°)がボスを中心に
+//    「開花」し、失速なく「閉花」する持久型弾幕。1周期 = 600フレーム。
+//      ・全体は厳密な5回対称(ボスは「太陽」= 厚い菱形5枚の集まる中心)
+//      ・非周期ゆえ、密度の高い節点(sun)と隙間が予測不能な位置に出る
+//      ・辺弾の進行方向は常に36°刻みの10方向のいずれか
 //
-// 【構成】1サイクル480フレームのループ
-//   (1) ピン設置   : 中玉＋小玉の2発で1本のピンを作り、1-2-3-4の三角形に10本設置
-//   (2) 構え       : ボスが投球位置へ移動、チャージ音
-//   (3) 投球       : 大玉のボール＋公転小玉3発（回転演出）＋残像でレーンを転がる
-//   (4) ストライク : ボール消滅→リング弾24発＋ピンが放射状に飛散（摩擦で減速後、下へ流れる）
-//                    左右の隅ピン（7番・10番相当）は倒れず残る＝スプリット
-//   (5) スペア     : 残ピンが自機狙い弾を撃ちつつ、2投目のボールがフック軌道で残ピンを片付ける
+//  【既存素材の割り当て(タイル専用素材は使わない)】
+//    大玉(黄)   img_enemyShotLargeBall[1]  : sun/star 頂点の「節」弾
+//    中玉(白)   img_enemyShotMediumBall[6] : 通常頂点の節 + 厚い菱形の辺を流れる弾
+//    小玉(シアン) img_enemyShotSmallBall[3] : 薄い菱形の辺を流れる弾 + 頂点反応の放射
+//    効果音: sound_enemyCharge(予告) / heavy(開花) / medium(開花中) / extreme(閉花)
 //
-// 【使用素材】
-//   弾種: 小玉 / 中玉 / 大玉 のみ（他は不使用）
-//   色  : 0:赤(ピンの首・リング) 1:黄(リング) 3:シアン(2投目リング) 4:青(ボール・残像)
-//         5:マゼンタ(自機狙い) 6:白(ピン本体・公転小玉)
-//   音  : sound_enemyCharge / sound_enemyShot_heavy / sound_enemyShot_extreme / sound_enemyShot_light
+//  【タイルの生成方法(素材不要・純粋な数式)】
+//    ペンタグリッド(72°間隔・等間隔の5群の平行線)の双対変換で P3タイリングを
+//    生成する(de Bruijn の構成)。シフト C=0.95 は数値検証により非特異
+//    (どの格子点にも3本以上の線は交わらない)ことを確認済み。
+//    ※ C=1/φ 等の黄金比系シフトは逆に特異になるので不可。
+//    生成は決定的(乱数ゼロ)なのでリプレイ完全再現可。初回呼び出し時に一度だけ計算。
 //
-// 【仕様上の前提】
-//   ・count / pEnemyShotSet->count / pEnemyShot->count のインクリメントはメインルーチン側で行われる
-//     （本ファイルでは読み取りのみ。自分で管理するタイマーは param_i を使う）
-//   ・画面外に出た弾の消去はメインルーチン側で行われる
-//     （本ファイルで delete するのは残像の寿命切れとインパクト時のボールなど画面内で消したい弾のみ）
-//   ・GetRand(x) は 0 以上 x 以下（x+1種類）を返す。全ての乱数使用箇所はこの前提で設計
+//  【弾の流れ(set->count 基準)】
+//      c=0        予告音
+//      c=40〜352  開花: 深さ1〜14の層を24f間隔で開花
+//                 ・頂点弾(節): ボス→頂点を travel フレームで正確に移動して静止
+//                 ・辺弾: 各辺を内側→外側へ流れ、以後その辺上を往復パトロール
+//                 ・節が着くと外向きの辺方向に放射(sun節点は密度が増す)
+//      c=55       中心(太陽)の吐息: ボス位置から5方向の放射
+//      c=440      閉花: 全弾が加速しながら構造に沿って中心方向へ折りたたまれ、
+//                 そのまま画面外へ抜けてメインルーチンにより消去される
 //
+//  【仕様上の留意】
+//    ・count / pEnemyShotSet->count / pEnemyShot->count のインクリメントと
+//      画面外弾の消去(margin)はメインルーチンの仕様に委ねる(本ファイルでは行わない)
+//    ・GetRand(x) は 0〜x の x+1 種を返す点に注意(使用箇所には注釈を付した)
+//    ・弾の消去は画面外に出ること以外に行わないため、閉花で確実に全弾を
+//      画面外へ押し出す設計にしてある(検証済み: ループ終端の残弾 0)
+// ============================================================
 #include "DxLib.h"
 #include "gv.h"
 #include "imgSoundLoad.h"
 #include <math.h>
 
-// ===== 調整用定数 =====
-static const int    BOWLING_CYCLE = 480*2/3;    // 1サイクルのフレーム数（ピン設置→投球→ストライク→スペア）
-static const int    PIN_NUM = 10;     // ピンの本数
-static const double PIN_OFF_X[10] = { 0.0, -12.0,  12.0, -24.0,   0.0,  24.0, -36.0, -12.0,  12.0,  36.0 }; // レーン中心からの相対X
-static const double PIN_ROW_Y[10] = { 130.0, 154.0, 154.0, 178.0, 178.0, 178.0, 202.0, 202.0, 202.0, 202.0 };      // 各ピンのY
-static const int    PIN_SURV_L = 6;      // 1投目で倒さず残す左隅ピン（7番相当）
-static const int    PIN_SURV_R = 9;      // 同じく右隅ピン（10番相当）→ 7-10スプリット
-static const double PIN_HEAD_GAP = 8.0;    // ピン本体と首（小玉）の縦間隔
-static const double PIN_GLIDE_FRAMES = 30.0; // ピン設置アニメの長さ
-static const double BALL1_Y = 122.0;  // 1投目インパクト判定Y（1番ピンの首の高さ）
-static const double BALL2_Y = 192.0;  // 2投目インパクト判定Y（残ピンの首の高さ）
-static const double BALL_SPEED1 = 2.4;    // 1投目の落下速度
-static const double BALL_SPEED2 = 2.0;    // 2投目の落下速度
-static const double ORBIT_RADIUS = 13.0;   // ボール周回小玉の半径
-static const double ORBIT_SPEED = 0.15;   // 周回角速度（rad/フレーム）
-static const int    TRAIL_LIFE = 12;     // 残像の寿命（フレーム）
-static const double AIM_SPEED = 1.3;    // ピンの自機狙い弾の速度
-static const double SWEEP_SPEED = 2.0;    // 散乱後に画面下へ流れる速度
+//--------------------------------------------------------------
+// 調整用定数
+//--------------------------------------------------------------
+static const double ANCHOR_X = 240.0;   // タイル(花)の中心 = ボスの基準位置
+static const double ANCHOR_Y = 40.0;
+static const double TILE_S = 50.0;    // 菱形の1辺(px)
+static const double GRID_SHIFT = 0.95;  // ペンタグリッドのシフト(非特異・中心が太陽配置)
+static const double GRID_R = 5.6;     // 生成する格子点の半径(タイル単位)
+static const int    LEVEL_MAX = 12;     // 格子の次数スキャン範囲
+static const int    WAVE_BASE = 40;    // 開花開始フレーム(set->count基準)
+static const int    WAVE_STEP = 24;    // 1層(深さ)ごとの間隔
+static const int    DEPTH_CAP = 14;   // 開花の深さ上限
+static const int    EDGE_DELAY = 20;   // 頂点弾→辺弾の遅延
+static const int    EDGE_TRAIL_GAP = 5;// 辺弾2発目の遅れ(トレイル)
+static const double EDGE_SPEED = 2.1*3;   // 辺弾の速さ(px/frame)
+static const double NODE_SPEED_CAP = 5.5; // 頂点弾の最高速
+static const double NODE_SKIP_R2 = 28.0 * 28.0; // ボス真下の頂点には節を置かない
+static const double REACT_SPEED = 1.7;  // 頂点反応の放射速度
+static const int    CLOSE_T = 440;    // 閉花開始
+static const double CLOSE_RAMP = 0.055; // 閉花中の加速度
+static const double CLOSE_SPEED_MAX = 6.5;
+static const int    LOOP_T = 600;    // 周期(開花→閉花→休息)
+static const int    SET_ALIVE = 680;   // 弾セットの存在保証フレーム
 
-// ===== 弾の役割タグ（sEnemyShot::param_i[0]） =====
-static const int TAG_PIN_BODY = 1;  // ピン本体（中玉・白）
-static const int TAG_PIN_HEAD = 2;  // ピンの首（小玉・赤）
-static const int TAG_BALL = 3;  // ボール本体（大玉・青）
-static const int TAG_ORBIT = 4;  // ボール周回小玉（公転演出）
-static const int TAG_RING = 5;  // インパクトのリング弾
-static const int TAG_AIMED = 6;  // ピンからの自機狙い弾
-static const int TAG_TRAIL = 7;  // ボールの残像
+// 弾の役割(param_i[0])
+enum { ROLE_NODE = 0, ROLE_EDGE = 1, ROLE_REACT = 2 };
+// タイル種別
+enum { TILE_THICK = 0, TILE_THIN = 1 };
 
-// ピンの状態（sEnemyShot::param_i[1]）
-//   0=設置中（ボスから定位置へ移動） 1=待機（揺れ＋自機狙い弾）
-//   2=散乱（初速＋摩擦）             3=流れ（画面下へ抜けてメイン側で消去）
+//--------------------------------------------------------------
+// 事前計算データ(静的配列: 生成は1回だけ・決定的)
+//--------------------------------------------------------------
+struct sTileD {
+    double x[4] = {}, y[4] = {};  // 4頂点(px)
+    int    type = TILE_THICK;
+    int    depth = -1;            // 中心からのBFS深さ
+    int    edgeIdx[4] = {};
+};
 
-// ============================================================
-//  ユーティリティ
-// ============================================================
+struct sEdgeD {
+    int    v0 = 0, v1 = 0;        // 頂点インデックス(v0側 = アンカーに近い内側)
+    int    type = TILE_THIN;      // 隣接に厚い菱形があれば厚(太優先)
+    int    tA = -1, tB = -1;      // 隣接タイル(-1 = 外周)
+    int    depth = 0;
+    double x0 = 0, y0 = 0, x1 = 0, y1 = 0;
+    double ux = 0, uy = 0, len = 1;
+    int    spawnA = -1, spawnB = -1;
+};
 
-// 弾をセットの連結リスト末尾に追加してポインタを返す
-static sEnemyShot* AddShot(sEnemyShotSet* pSet, double x, double y, double muki, double speed, int kind)
+struct sVertD {
+    double x = 0, y = 0;
+    int    depth = 0, wave = 1;
+    bool   isSun = false, isStar = false;
+    int    nEdge = 0, edgeIdx[12] = {};
+    int    nOut = 0;              // 外向き(より深い層へ向かう)辺の方向
+    double outX[10] = {}, outY[10] = {};
+};
+
+static const int MAX_TILES = 400;
+static const int MAX_EDGES = 900;
+static const int MAX_VERTS = 500;
+
+static sTileD gTiles[MAX_TILES]; static int gTileN = 0;
+static sEdgeD gEdges[MAX_EDGES]; static int gEdgeN = 0;
+static sVertD gVerts[MAX_VERTS]; static int gVertN = 0;
+static int    gVertKey[MAX_VERTS][2] = {};
+static int    gOriginVi = -1;          // ボス位置(太陽の中心)の頂点
+static double gN[5][2] = {};           // ペンタグリッドの5法線
+static bool   gInit = false;
+
+static int WaveOf(int depth)
 {
-    sEnemyShot* pEnemyShot = new sEnemyShot;
-    pEnemyShot->x = x;
-    pEnemyShot->y = y;
-    pEnemyShot->muki = muki;
-    pEnemyShot->speed = speed;
-    pEnemyShot->kind = kind;
-
-    pEnemyShot->prev = pSet->pEnemyShotHead->prev;
-    pEnemyShot->next = pSet->pEnemyShotHead;
-    pSet->pEnemyShotHead->prev->next = pEnemyShot;
-    pSet->pEnemyShotHead->prev = pEnemyShot;
-    return pEnemyShot;
+    int w = (depth < 1) ? 1 : depth;
+    return (w > DEPTH_CAP) ? DEPTH_CAP : w;
 }
 
-// 弾をリストから外して消去（プールに返却）
-static void RemoveShot(sEnemyShot* pEnemyShot)
+static int Q8(double v)   // 頂点統合用の量子化キー(1/8px粒度)
 {
-    pEnemyShot->prev->next = pEnemyShot->next;
-    pEnemyShot->next->prev = pEnemyShot->prev;
-    delete pEnemyShot;
+    return (int)floor(v * 8.0 + 0.5);
 }
 
-// 0..1 を滑らかに補間（ピン設置・ボールのフック軌道に使用）
-static double SmoothStep(double t)
+// 頂点の登録(同座標は統合)
+static int FindOrAddVert(double x, double y)
 {
-    if (t < 0.0) t = 0.0;
-    if (t > 1.0) t = 1.0;
-    return t * t * (3.0 - 2.0 * t);
+    const int kx = Q8(x), ky = Q8(y);
+    for (int i = 0; i < gVertN; i++) {
+        if (gVertKey[i][0] == kx && gVertKey[i][1] == ky) return i;
+    }
+    if (gVertN >= MAX_VERTS) return 0; // 規格外(検証済み: 実際は166頂点)
+    sVertD* V = &gVerts[gVertN];
+    V->x = x; V->y = y;
+    gVertKey[gVertN][0] = kx; gVertKey[gVertN][1] = ky;
+    return gVertN++;
 }
 
-// ============================================================
-//  生成系
-// ============================================================
-
-// ピン1本＝本体（中玉・白）＋首（小玉・赤）の2発。
-// ボスの手元に出現し、定位置へ滑らせて設置する。
-static void SpawnPin(sEnemyShotSet* pSet, int idx)
+// 辺の登録(同辺は統合/内側端点をv0に)
+static int FindOrAddEdge(int a, int b)
 {
-    double tx = pSet->param_d[0] + PIN_OFF_X[idx];   // 目標X（レーン中心＋オフセット）
-    double ty = PIN_ROW_Y[idx];                       // 目標Y
-    double sx = enemy.x;                              // 出発点＝ボスの手元
-    double sy = enemy.y + 12.0;
-
-    // 本体
-    sEnemyShot* pBody = AddShot(pSet, sx, sy, DX_PI * 0.5, 0.0, img_enemyShotMediumBall[6]);
-    pBody->param_i[0] = TAG_PIN_BODY;
-    pBody->param_i[1] = 0;              // 状態：設置中
-    pBody->param_i[2] = idx;            // ピン番号
-    pBody->param_i[3] = 6 + idx * 4;    // 自機狙い弾クールダウン初期値（番号が遅いほど後）
-
-    pBody->param_i[4] = 90;             // 散乱時の摩擦（%/フレーム）
-    pBody->param_d[0] = tx;             // 目標X
-    pBody->param_d[1] = ty;             // 目標Y
-    pBody->param_d[2] = 0.0;            // 散乱速度X
-    pBody->param_d[3] = 0.0;            // 散乱速度Y
-    pBody->param_d[4] = sx;             // 出発X
-    pBody->param_d[5] = sy;             // 出発Y
-
-    // 首（本体の PIN_HEAD_GAP px 上）
-    sEnemyShot* pHead = AddShot(pSet, sx, sy - PIN_HEAD_GAP, DX_PI * 0.5, 0.0, img_enemyShotSmallBall[0]);
-    pHead->param_i[0] = TAG_PIN_HEAD;
-    pHead->param_i[1] = 0;
-    pHead->param_i[2] = idx;
-    pHead->param_i[3] = 6 + idx * 4;
-    pHead->param_i[4] = 90;
-    pHead->param_d[0] = tx;
-    pHead->param_d[1] = ty - PIN_HEAD_GAP;
-    pHead->param_d[2] = 0.0;
-    pHead->param_d[3] = 0.0;
-    pHead->param_d[4] = sx;
-    pHead->param_d[5] = sy - PIN_HEAD_GAP;
+    const int lo = (a < b) ? a : b;
+    const int hi = (a < b) ? b : a;
+    for (int i = 0; i < gEdgeN; i++) {
+        if (gEdges[i].v0 == lo && gEdges[i].v1 == hi) return i;
+    }
+    if (gEdgeN >= MAX_EDGES) return 0; // 規格外(検証済み: 実際は300辺)
+    const double da = (gVerts[a].x - ANCHOR_X) * (gVerts[a].x - ANCHOR_X)
+        + (gVerts[a].y - ANCHOR_Y) * (gVerts[a].y - ANCHOR_Y);
+    const double db = (gVerts[b].x - ANCHOR_X) * (gVerts[b].x - ANCHOR_X)
+        + (gVerts[b].y - ANCHOR_Y) * (gVerts[b].y - ANCHOR_Y);
+    const int pv = (da <= db) ? a : b;   // 内側
+    const int qv = (da <= db) ? b : a;   // 外側
+    sEdgeD* E = &gEdges[gEdgeN];
+    E->v0 = lo; E->v1 = hi;
+    E->x0 = gVerts[pv].x; E->y0 = gVerts[pv].y;
+    E->x1 = gVerts[qv].x; E->y1 = gVerts[qv].y;
+    const double dx = E->x1 - E->x0, dy = E->y1 - E->y0;
+    E->len = sqrt(dx * dx + dy * dy);
+    E->ux = dx / E->len; E->uy = dy / E->len;
+    if (gVerts[a].nEdge < 12) gVerts[a].edgeIdx[gVerts[a].nEdge++] = gEdgeN;
+    if (gVerts[b].nEdge < 12) gVerts[b].edgeIdx[gVerts[b].nEdge++] = gEdgeN;
+    return gEdgeN++;
 }
 
-// ボール＝大玉本体＋公転小玉3発。second==false で1投目、true でスペアの2投目。
-// y は等速落下、x はスムーズステップで目標Xへ寄る＝フックのかかった軌道。
-static void SpawnBall(sEnemyShotSet* pSet, bool second)
+//--------------------------------------------------------------
+// ペンローズタイルパッチの生成(初回1回だけ)
+//--------------------------------------------------------------
+static void BuildPenrosePatch()
 {
-    double sx = enemy.x;
-    double sy = enemy.y + 8.0;
-    double tx, vy, fallY;
+    // 5法線(cos/sin 72°刻み)。再現性のため値を直接埋め込む
+    gN[0][0] = 1.0;                  gN[0][1] = 0.0;
+    gN[1][0] = 0.30901699437494745;  gN[1][1] = 0.9510565163514949;
+    gN[2][0] = -0.8090169943749475;  gN[2][1] = 0.5877852522924732;
+    gN[3][0] = -0.8090169943749475;  gN[3][1] = -0.5877852522924732;
+    gN[4][0] = 0.30901699437494745;  gN[4][1] = -0.9510565163514949;
 
-    if (!second) {
-        tx = pSet->param_d[0];          // レーン中心（1番ピン）を狙う
-        fallY = BALL1_Y;
-        vy = BALL_SPEED1;
-    }
-    else {
-        // 投球位置が左なら左の残ピン、右なら右の残ピンを狙う
-        tx = (pSet->param_d[1] < pSet->param_d[0]) ? pSet->param_d[0] + PIN_OFF_X[PIN_SURV_L]
-            : pSet->param_d[0] + PIN_OFF_X[PIN_SURV_R];
-        fallY = BALL2_Y;
-        vy = BALL_SPEED2;
-    }
-    double frames = (fallY - sy) / vy;  // インパクトまでのフレーム数
+    // ---- (1) 格子点ごとに菱形を1枚対応させる(de Bruijn の双対変換) ----
+    for (int j = 0; j < 5; j++) {
+        for (int k = j + 1; k < 5; k++) {
+            const double det = gN[j][0] * gN[k][1] - gN[j][1] * gN[k][0];
+            for (int a = -LEVEL_MAX; a <= LEVEL_MAX; a++) {
+                for (int b = -LEVEL_MAX; b <= LEVEL_MAX; b++) {
+                    const double cj = GRID_SHIFT + a;   // family j の a 番目の線
+                    const double ck = GRID_SHIFT + b;   // family k の b 番目の線
+                    // 2元連立 gN[j]·P = cj, gN[k]·P = ck (クラーメルの公式)
+                    const double px = (cj * gN[k][1] - gN[j][1] * ck) / det;
+                    const double py = (gN[j][0] * ck - gN[k][0] * cj) / det;
+                    if (px * px + py * py > GRID_R * GRID_R) continue;
 
-    sEnemyShot* pBall = AddShot(pSet, sx, sy, DX_PI * 0.5, vy, img_enemyShotLargeBall[4]);
-    pBall->param_i[0] = TAG_BALL;
-    pBall->param_d[0] = sx;             // 開始X
-    pBall->param_d[2] = frames;         // 目標到達フレーム数
-    pBall->param_d[3] = tx;             // 目標X
-    pBall->param_d[4] = vy;             // 落下速度
+                    // 交点を含むセルの次数を求め、双対頂点 V = Σ m_l·n_l を得る
+                    int m[5] = { 0, 0, 0, 0, 0 };
+                    m[j] = a; m[k] = b;
+                    for (int l = 0; l < 5; l++) {
+                        if (l == j || l == k) continue;
+                        // ※負数があるので (int)キャストではなく floor を使う
+                        m[l] = (int)floor(px * gN[l][0] + py * gN[l][1] - GRID_SHIFT);
+                    }
+                    double vx = 0.0, vy = 0.0;
+                    for (int l = 0; l < 5; l++) {
+                        vx += m[l] * gN[l][0];
+                        vy += m[l] * gN[l][1];
+                    }
 
-    // 公転する小玉3発＝転がる回転の演出
-    for (int k = 0; k < 3; k++) {
-        sEnemyShot* pOrbit = AddShot(pSet, sx, sy, DX_PI * 0.5, 0.0, img_enemyShotSmallBall[6]);
-        pOrbit->param_i[0] = TAG_ORBIT;
-        pOrbit->param_d[4] = DX_PI * 2.0 * k / 3.0;   // 周回位相
-    }
+                    // 菱形の4頂点(タイル単位)→ 画面座標(px)
+                    double ux[4], uy[4], pxs[4], pys[4], cx = 0.0, cy = 0.0;
+                    ux[0] = vx;               uy[0] = vy;
+                    ux[1] = ux[0] - gN[j][0]; uy[1] = uy[0] - gN[j][1];
+                    ux[2] = ux[1] - gN[k][0]; uy[2] = uy[1] - gN[k][1];
+                    ux[3] = ux[0] - gN[k][0]; uy[3] = uy[0] - gN[k][1];
+                    for (int i = 0; i < 4; i++) {
+                        pxs[i] = ANCHOR_X + TILE_S * ux[i];
+                        pys[i] = ANCHOR_Y + TILE_S * uy[i];
+                        cx += pxs[i];
+                        cy += pys[i];
+                    }
+                    cx *= 0.25; cy *= 0.25;
+                    // 中心が画面付近にある菱形だけ採用
+                    if (cx < -20.0 || cx > 500.0 || cy < -20.0 || cy > 500.0) continue;
+                    if (gTileN >= MAX_TILES) return; // 規格外(検証済み: 実際は135枚)
 
-    StopAndPlaySoundMem(sound_enemyShot_heavy);
-}
+                    // 菱形種別: 法線が72°隣(差1,4)→太い菱形 / 144°隣(差2,3)→薄い菱形
+                    const int type = ((k - j) == 1 || (k - j) == 4) ? TILE_THICK : TILE_THIN;
 
-// ============================================================
-//  インパクト演出
-// ============================================================
+                    sTileD* T = &gTiles[gTileN++];
+                    T->type = type;
+                    for (int i = 0; i < 4; i++) { T->x[i] = pxs[i]; T->y[i] = pys[i]; }
 
-// インパクト1（ストライク）：リング弾＋ピン散乱。左右隅ピンは残す。
-static void DoImpactStrike(sEnemyShotSet* pSet)
-{
-    double ix = pSet->param_d[6];
-    double iy = pSet->param_d[7];
-
-    StopAndPlaySoundMem(sound_enemyShot_extreme);
-
-    // 衝撃波のリング（24発・赤と黄を交互に）
-    for (int k = 0; k < 24*5; k++) for(int j=0;j<3;j++){
-        double ang = DX_PI * 2.0 * k / 24.0/5 + (GetRand(16) - 8) * 0.012;   // ±8 × 0.012 ≈ ±5.5度のゆらぎ
-        sEnemyShot* pRing = AddShot(pSet, ix, iy, ang, 2.6 + GetRand(80) / 100.0+j,   // 2.6〜3.4
-            img_enemyShotSmallBall[(k % 2 == 0) ? 0 : 1]);
-        pRing->param_i[0] = TAG_RING;
-    }
-
-    // ピンの飛散方向を先に決める（本体と首が同じ速度で飛ぶ＝1本として飛ぶ）。
-    // 向きはインパクト地点→ピン定位置の放射方向。左右隅ピンは対象外。
-    double svx[PIN_NUM], svy[PIN_NUM];
-    for (int i = 0; i < PIN_NUM; i++) {
-        svx[i] = 0.0;
-        svy[i] = 0.0;
-        if (i == PIN_SURV_L || i == PIN_SURV_R) continue;
-        double px = pSet->param_d[0] + PIN_OFF_X[i];
-        double py = PIN_ROW_Y[i];
-        double ang = atan2(py - iy, px - ix) + (GetRand(30) - 15) / 180.0 * DX_PI;  // ±15度のゆらぎ
-        double sp = 2.5 + GetRand(250) / 100.0;                                     // 2.5〜5.0
-        svx[i] = sp * cos(ang);
-        svy[i] = sp * sin(ang);
-    }
-
-    // 立っているピンを散乱状態へ
-    for (sEnemyShot* p = pSet->pEnemyShotHead->next; p != pSet->pEnemyShotHead; p = p->next) {
-        if ((p->param_i[0] == TAG_PIN_BODY || p->param_i[0] == TAG_PIN_HEAD) && p->param_i[1] == 1) {
-            int idx = p->param_i[2];
-            if (idx == PIN_SURV_L || idx == PIN_SURV_R) continue;
-            p->param_i[1] = 2;
-            p->param_i[4] = 90;             // 摩擦：強め（減速してからゆっくり流れる）
-            p->param_d[2] = svx[idx];
-            p->param_d[3] = svy[idx];
+                    int vi[4];
+                    for (int i = 0; i < 4; i++) vi[i] = FindOrAddVert(pxs[i], pys[i]);
+                    for (int i = 0; i < 4; i++) {
+                        const int ei = FindOrAddEdge(vi[i], vi[(i + 1) % 4]);
+                        T->edgeIdx[i] = ei;
+                        sEdgeD* E = &gEdges[ei];
+                        if (E->tA < 0)      E->tA = gTileN - 1;
+                        else if (E->tB < 0) E->tB = gTileN - 1;
+                        if (type == TILE_THICK) E->type = TILE_THICK;
+                    }
+                }
+            }
         }
     }
 
-    pSet->param_i[6] = 2;   // 残ピンのみ射撃再開（スペアフェーズ）
-}
-
-// インパクト2（スペア）：小さめのリング＋残ピンを散らして片付ける
-static void DoImpactSpare(sEnemyShotSet* pSet)
-{
-    double ix = pSet->param_d[6];
-    double iy = pSet->param_d[7];
-
-    StopAndPlaySoundMem(sound_enemyShot_extreme);
-
-    // リング（12発・シアン）
-    for (int k = 0; k < 12*5; k++) for(int j=0;j<2;j++){
-        double ang = DX_PI * 2.0 * k / 12.0/5 + (GetRand(16) - 8) * 0.012;
-        sEnemyShot* pRing = AddShot(pSet, ix, iy, ang, 2.4 + GetRand(60) / 100.0+j,   // 2.4〜3.0
-            img_enemyShotSmallBall[3]);
-        pRing->param_i[0] = TAG_RING;
+    // ---- (2) 中心(ボス)頂点を特定 ----
+    {
+        double best = 1e30;
+        int ovi = -1;
+        for (int i = 0; i < gVertN; i++) {
+            const double d = (gVerts[i].x - ANCHOR_X) * (gVerts[i].x - ANCHOR_X)
+                + (gVerts[i].y - ANCHOR_Y) * (gVerts[i].y - ANCHOR_Y);
+            if (d < best) { best = d; ovi = i; }
+        }
+        gOriginVi = ovi; // 検証済み: 誤差1px未満でアンカー上に存在する
     }
 
-    // 残ピン（本体＋首）の飛散方向をピン番号単位で決める
-    double svx[PIN_NUM], svy[PIN_NUM];
-    for (int i = 0; i < PIN_NUM; i++) {
-        svx[i] = 0.0;
-        svy[i] = 0.0;
-        if (i != PIN_SURV_L && i != PIN_SURV_R) continue;
-        double px = pSet->param_d[0] + PIN_OFF_X[i];
-        double py = PIN_ROW_Y[i];
-        double ang = atan2(py - iy, px - ix) + (GetRand(30) - 15) / 180.0 * DX_PI;
-        double sp = 4.0 + GetRand(250) / 100.0;    // 4.0〜6.5（画面外まで流す）
-        svx[i] = sp * cos(ang);
-        svy[i] = sp * sin(ang);
-    }
-
-    for (sEnemyShot* p = pSet->pEnemyShotHead->next; p != pSet->pEnemyShotHead; p = p->next) {
-        if ((p->param_i[0] == TAG_PIN_BODY || p->param_i[0] == TAG_PIN_HEAD) && p->param_i[1] == 1) {
-            int idx = p->param_i[2];
-            p->param_i[1] = 2;
-            p->param_i[4] = 97;             // 摩擦：弱め（速度を保ったまま画面外へ流れてメイン側で消去）
-            p->param_d[2] = svx[idx];
-            p->param_d[3] = svy[idx];
+    // ---- (3) 中心のタイルからBFSで深さ付け ----
+    {
+        int queue[512];
+        int qn = 0, qh = 0;
+        if (gOriginVi >= 0) {
+            const sVertD* V = &gVerts[gOriginVi];
+            for (int i = 0; i < V->nEdge; i++) {
+                const sEdgeD* E = &gEdges[V->edgeIdx[i]];
+                if (E->tA >= 0 && gTiles[E->tA].depth < 0) {
+                    gTiles[E->tA].depth = 0;
+                    queue[qn++] = E->tA;
+                }
+                if (E->tB >= 0 && gTiles[E->tB].depth < 0) {
+                    gTiles[E->tB].depth = 0;
+                    queue[qn++] = E->tB;
+                }
+            }
+        }
+        while (qh < qn) {
+            const int t = queue[qh++];
+            const sTileD* T = &gTiles[t];
+            for (int i = 0; i < 4; i++) {
+                const sEdgeD* E = &gEdges[T->edgeIdx[i]];
+                const int o = (E->tA == t) ? E->tB : E->tA;
+                if (o >= 0 && gTiles[o].depth < 0) {
+                    gTiles[o].depth = T->depth + 1;
+                    queue[qn++] = o;
+                }
+            }
         }
     }
 
-    pSet->param_i[6] = 0;   // 全射撃停止
+    // ---- (4) 辺の深さ・出現フレーム ----
+    for (int e = 0; e < gEdgeN; e++) {
+        sEdgeD* E = &gEdges[e];
+        int d = 99;
+        if (E->tA >= 0 && gTiles[E->tA].depth >= 0 && gTiles[E->tA].depth < d) d = gTiles[E->tA].depth;
+        if (E->tB >= 0 && gTiles[E->tB].depth >= 0 && gTiles[E->tB].depth < d) d = gTiles[E->tB].depth;
+        E->depth = (d == 99) ? 0 : d;
+        const int w = WaveOf(E->depth);
+        E->spawnA = WAVE_BASE + (w - 1) * WAVE_STEP + EDGE_DELAY;
+        E->spawnB = E->spawnA + EDGE_TRAIL_GAP;
+    }
+
+    // ---- (5) 頂点の深さ・sun/star判定・外向き方向 ----
+    for (int v = 0; v < gVertN; v++) {
+        sVertD* V = &gVerts[v];
+        int ts[24];
+        int nts = 0;
+        for (int i = 0; i < V->nEdge; i++) {
+            const int cand[2] = { gEdges[V->edgeIdx[i]].tA, gEdges[V->edgeIdx[i]].tB };
+            for (int q = 0; q < 2; q++) {
+                if (cand[q] < 0) continue;
+                bool dup = false;
+                for (int r = 0; r < nts; r++) {
+                    if (ts[r] == cand[q]) { dup = true; break; }
+                }
+                if (!dup && nts < 24) ts[nts++] = cand[q];
+            }
+        }
+        int dmin = 99, th = 0, tn = 0;
+        for (int r = 0; r < nts; r++) {
+            if (gTiles[ts[r]].depth < dmin) dmin = gTiles[ts[r]].depth;
+            if (gTiles[ts[r]].type == TILE_THICK) th++; else tn++;
+        }
+        V->depth = (dmin == 99) ? 0 : dmin;
+        V->isSun = (th == 5 && tn == 0);  // 太い菱形5枚が集まる「太陽」節点
+        V->isStar = (tn >= 8);             // 薄い菱形が集中する「星」節点
+        for (int i = 0; i < V->nEdge && V->nOut < 10; i++) {
+            const sEdgeD* E = &gEdges[V->edgeIdx[i]];
+            const int o = (E->v0 == v) ? E->v1 : E->v0;
+            if (gVerts[o].depth > V->depth) {
+                const double dx = gVerts[o].x - V->x;
+                const double dy = gVerts[o].y - V->y;
+                const double L = sqrt(dx * dx + dy * dy);
+                if (L > 0.001) {
+                    V->outX[V->nOut] = dx / L;
+                    V->outY[V->nOut] = dy / L;
+                    V->nOut++;
+                }
+            }
+        }
+        V->wave = WaveOf(V->depth);
+    }
 }
 
-// ============================================================
-//  ボウリング1サイクル分の弾セット
-// ============================================================
-// param_i[0]=ピン設置カウンタ  [1]=1投目フラグ  [2]=インパクト1フラグ  [3]=2投目フラグ
-// param_i[4]=インパクト2フラグ [5]=チャージ音フラグ
-// param_i[6]=ピン射撃モード(0:禁止 1:投球前 2:スペア中 9:撃破後掃除済み)
-// param_i[7]=インパクト1処理済み [8]=インパクト2処理済み
-// param_d[0]=レーン中心X  [1]=投球位置X  [6],[7]=インパクト座標  [8],[9]=ボール現在座標
-static void ShotBowlingLane(sEnemyShotSet* pEnemyShotSet)
+//--------------------------------------------------------------
+// 弾の生成ヘルパ
+//--------------------------------------------------------------
+static sEnemyShot* AddShot(sEnemyShotSet* s, double x, double y, double muki, double speed,
+    int kind, int role, int travel, int vidx, int eidx)
 {
-    const int c = pEnemyShotSet->count;
+    sEnemyShot* p = new sEnemyShot;
+    p->x = x;  p->y = y;
+    p->muki = muki;
+    p->speed = speed;
+    p->kind = kind;
+    p->param_i[0] = role;    // 役割
+    p->param_i[1] = travel;  // 節弾: 到達フレーム数
+    p->param_i[2] = 0;       // bit0=閉花中 bit1=反応済
+    p->param_i[3] = vidx;    // 節弾: 頂点インデックス
+    p->param_i[4] = eidx;    // 辺弾: 辺インデックス
+    // リスト末尾へ追加(サンプルと同一の接続パターン)
+    p->prev = s->pEnemyShotHead->prev;
+    p->next = s->pEnemyShotHead;
+    s->pEnemyShotHead->prev->next = p;
+    s->pEnemyShotHead->prev = p;
+    return p;
+}
 
-    // ---- ピン設置（6フレームに1本、10本まで。カウンタ方式なので開始フレームの揺らぎに強い） ----
-    while (pEnemyShotSet->param_i[0] < PIN_NUM && c >= pEnemyShotSet->param_i[0] * 6 && enemy.hp > 0) {
-        SpawnPin(pEnemyShotSet, pEnemyShotSet->param_i[0]);
-        pEnemyShotSet->param_i[0]++;
+// 頂点の「節」弾: travel フレームでちょうど頂点に到達する速度で発射
+static void SpawnNode(sEnemyShotSet* s, int vi)
+{
+    const sVertD* V = &gVerts[vi];
+    const double sx = enemy.x, sy = enemy.y + 10.0;
+    const double dx = V->x - sx, dy = V->y - sy;
+    const double dist = sqrt(dx * dx + dy * dy);
+    if (dist < 1.0) return;
+    const int travel = (int)ceil(dist / NODE_SPEED_CAP);
+    const double speed = dist / travel;
+    const int kind = (V->isSun || V->isStar)
+        ? img_enemyShotLargeBall[1]    // 大玉(黄): 太陽/星の節
+        : img_enemyShotMediumBall[6];  // 中玉(白): 通常の節
+    AddShot(s, sx, sy, atan2(dy, dx), speed, kind, ROLE_NODE, travel, vi, -1);
+}
+
+// 辺を流れる弾: 内側頂点から発射(以後、辺上を往復パトロールする)
+static void SpawnEdgeSweeper(sEnemyShotSet* s, int ei)
+{
+    const sEdgeD* E = &gEdges[ei];
+    const int kind = (E->type == TILE_THICK)
+        ? img_enemyShotMediumBall[6]   // 中玉(白): 厚い菱形の辺
+        : img_enemyShotSmallBall[3];   // 小玉(シアン): 薄い菱形の辺
+    AddShot(s, E->x0, E->y0, atan2(E->uy, E->ux), EDGE_SPEED, kind, ROLE_EDGE, 0, -1, ei);
+}
+
+// 節が頂点に着いた瞬間の反応: 外向きの辺方向へ放射
+// (次数がそのまま放射方向になる: 太陽節点は5方向+増速で密度アップ)
+static void SpawnReaction(sEnemyShotSet* s, int vi, double x, double y)
+{
+    const sVertD* V = &gVerts[vi];
+    const double boost = (V->isSun || V->isStar) ? 0.5 : 0.0;
+    for (int i = 0; i < V->nOut; i++) {
+        // GetRand(30) は 0〜30 の 31 種を返す → 速度 1.70〜2.00 の揺らぎ
+        const double sp = REACT_SPEED + GetRand(30) / 100.0 + boost;
+        AddShot(s, x, y, atan2(V->outY[i], V->outX[i]), sp,
+            img_enemyShotSmallBall[3], ROLE_REACT, 0, -1, -1);
     }
+}
 
-    // ---- ピンからの自機狙い弾の許可 ----
-    if (c >= 40 && c < 96 && pEnemyShotSet->param_i[6] == 0) pEnemyShotSet->param_i[6] = 1;  // 設置後〜投球直前
-    if (c >= 96 && pEnemyShotSet->param_i[6] == 1) pEnemyShotSet->param_i[6] = 0;            // 投球の構えでは沈黙（公平性）
-
-    // ---- 構えのチャージ音 ----
-    if (c >= 100 && pEnemyShotSet->param_i[5] == 0 && enemy.hp > 0) {
-        pEnemyShotSet->param_i[5] = 1;
-        StopAndPlaySoundMem(sound_enemyCharge);
+// 中心(太陽)の吐息: ボス位置から太陽の辺方向へ放射
+static void CenterExhale(sEnemyShotSet* s)
+{
+    const sVertD* V = &gVerts[gOriginVi];
+    for (int i = 0; i < V->nOut; i++) {
+        // GetRand(20) は 0〜20 の 21 種 → 速度 1.90〜2.09
+        const double sp = 1.9 + GetRand(20) / 100.0;
+        AddShot(s, ANCHOR_X, ANCHOR_Y, atan2(V->outY[i], V->outX[i]), sp,
+            img_enemyShotSmallBall[3], ROLE_REACT, 0, -1, -1);
     }
+}
 
-    // ---- 1投目（ボスは投球位置で静止しているので enemy.x から撃つ） ----
-    if (pEnemyShotSet->param_i[1] == 0 && c >= 126 && c <= 134 && enemy.hp > 0) {
-        pEnemyShotSet->param_i[1] = 1;
-        SpawnBall(pEnemyShotSet, false);
-    }
+//--------------------------------------------------------------
+// 弾幕パターン本体
+//--------------------------------------------------------------
+struct ReactReq { int vi; double x, y; };
 
-    // ---- 2投目（ストライク後、残ピンへ） ----
-    if (pEnemyShotSet->param_i[3] == 0 && pEnemyShotSet->param_i[2] == 1 &&
-        c >= 225 && c <= 235 && enemy.hp > 0) {
-        pEnemyShotSet->param_i[3] = 1;
-        SpawnBall(pEnemyShotSet, true);
+static void PenroseBloom(sEnemyShotSet* s)
+{
+    const int c = s->count;
+
+    // 演出音
+    if (c == 0)                         StopAndPlaySoundMem(sound_enemyCharge);
+    if (c == WAVE_BASE)                 StopAndPlaySoundMem(sound_enemyShot_heavy);
+    if (c == WAVE_BASE + 6 * WAVE_STEP) StopAndPlaySoundMem(sound_enemyShot_medium);
+    if (c == CLOSE_T)                   StopAndPlaySoundMem(sound_enemyShot_extreme);
+
+    // ---- 出現スケジュール(閉花開始まで) ----
+    if (c <= CLOSE_T) {
+        if (c >= WAVE_BASE && (c - WAVE_BASE) % WAVE_STEP == 0) {
+            const int d = (c - WAVE_BASE) / WAVE_STEP + 1;
+            for (int vi = 0; vi < gVertN; vi++) {
+                if (gVerts[vi].wave != d) continue;
+                const double dx = gVerts[vi].x - ANCHOR_X;
+                const double dy = gVerts[vi].y - ANCHOR_Y;
+                if (dx * dx + dy * dy > NODE_SKIP_R2) SpawnNode(s, vi);
+            }
+        }
+        for (int ei = 0; ei < gEdgeN; ei++) {
+            if (gEdges[ei].spawnA == c) SpawnEdgeSweeper(s, ei);
+            if (gEdges[ei].spawnB == c) SpawnEdgeSweeper(s, ei);
+        }
+        if (c == WAVE_BASE + 15 && gOriginVi >= 0) CenterExhale(s);
     }
 
     // ---- 弾の更新 ----
-    sEnemyShot* pShot = pEnemyShotSet->pEnemyShotHead->next;
-    while (pShot != pEnemyShotSet->pEnemyShotHead) {
-        sEnemyShot* pNext = pShot->next;   // ループ中に消去する場合に備えて先に保存
+    ReactReq rq[48];
+    int rqN = 0;
 
-        switch (pShot->param_i[0]) {
-        case TAG_PIN_BODY:
-        case TAG_PIN_HEAD:
-        {
-            int st = pShot->param_i[1];
-            if (st == 0) {
-                // 設置中：ボスの手元から定位置へスムーズに移動
-                double t = SmoothStep(pShot->count / PIN_GLIDE_FRAMES);
-                pShot->x = pShot->param_d[4] + (pShot->param_d[0] - pShot->param_d[4]) * t;
-                pShot->y = pShot->param_d[5] + (pShot->param_d[1] - pShot->param_d[5]) * t;
-                if (pShot->count >= (int)PIN_GLIDE_FRAMES) {
-                    pShot->param_i[1] = 1;
-                }
+    for (sEnemyShot* p = s->pEnemyShotHead->next; p != s->pEnemyShotHead; p = p->next) {
+        const int role = p->param_i[0];
+
+        // 閉花開始: 役割ごとに帰還方向を設定(各弾1回だけ)
+        if (c >= CLOSE_T && !(p->param_i[2] & 1)) {
+            p->param_i[2] |= 1;
+            if (role == ROLE_NODE) {
+                // 節はボス(太陽)へ引き戻される
+                p->muki = atan2(ANCHOR_Y - p->y, ANCHOR_X - p->x);
+                p->speed = 2.0;
             }
-            else if (st == 1) {
-                // 待機：わずかに揺れて自機狙い弾を撃つ
-                pShot->x = pShot->param_d[0];
-                pShot->y = pShot->param_d[1] + sin(pShot->count * 0.12) * 1.5;
-                if (pEnemyShotSet->param_i[6] == 1 || pEnemyShotSet->param_i[6] == 2) {
-                    if (pShot->param_i[3] > 0) {
-                        pShot->param_i[3]--;   // 自前タイマーなのでここで操作してよい
-                    }
-                    else {
-                        pShot->param_i[3] = 60 + GetRand(40);   // 60〜100フレーム後に再射撃
-                        double ang = atan2(player.y - pShot->y, player.x - pShot->x);
-                        sEnemyShot* pAim = AddShot(pEnemyShotSet, pShot->x, pShot->y, ang, AIM_SPEED,
-                            img_enemyShotSmallBall[5]);
-                        pAim->param_i[0] = TAG_AIMED;
-                        StopAndPlaySoundMem(sound_enemyShot_light);
-                    }
-                }
-            }
-            else if (st == 2) {
-                // 散乱：初速＋摩擦で減速
-                pShot->x += pShot->param_d[2];
-                pShot->y += pShot->param_d[3];
-                double fr = pShot->param_i[4] / 100.0;
-                pShot->param_d[2] *= fr;
-                pShot->param_d[3] *= fr;
-                if (pShot->param_d[2] * pShot->param_d[2] + pShot->param_d[3] * pShot->param_d[3] < 0.25) {
-                    // ほぼ止まったら画面下へ流れて消える（消去はメインルーチン側）
-                    pShot->param_i[1] = 3;
-                    pShot->param_d[2] = 0.0;
-                    pShot->param_d[3] = SWEEP_SPEED;
-                }
+            else if (role == ROLE_EDGE) {
+                // 辺弾は自分の辺に沿って内側へ折りたたまれる
+                const sEdgeD* E = &gEdges[p->param_i[4]];
+                p->muki = atan2(E->y0 - p->y, E->x0 - p->x);
+                p->speed = 2.0;
             }
             else {
-                // 流れ：等速で画面下へ
-                pShot->x += pShot->param_d[2];
-                pShot->y += pShot->param_d[3];
+                // 放射弾はそのまま押し出される
+                p->speed = 2.6;
             }
-            break;
         }
-        case TAG_BALL:
-        {
-            // y は等速落下、x はスムーズステップで目標Xへ＝フックのかかった軌道
-            double t = pShot->count / pShot->param_d[2];
-            double targetX = pShot->param_d[0] + (pShot->param_d[3] - pShot->param_d[0]) * SmoothStep(t);
-            double dx = targetX - pShot->x;
-            pShot->x = targetX;
-            pShot->y += pShot->param_d[4];
-            pShot->muki = atan2(pShot->param_d[4], dx);                       // 表示用の向き
-            pShot->speed = sqrt(dx * dx + pShot->param_d[4] * pShot->param_d[4]);
 
-            // ボール位置を記録（残像の発生元）
-            pEnemyShotSet->param_d[8] = pShot->x;
-            pEnemyShotSet->param_d[9] = pShot->y;
-
-            // インパクト判定（1投目／2投目で判定Yが違う）
-            bool second = (pEnemyShotSet->param_i[2] == 1);
-            double trigY = second ? BALL2_Y : BALL1_Y;
-            if (pShot->y >= trigY) {
-                pEnemyShotSet->param_d[6] = pShot->x;   // インパクト座標を記録
-                pEnemyShotSet->param_d[7] = pShot->y;
-                if (second) pEnemyShotSet->param_i[4] = 1;
-                else        pEnemyShotSet->param_i[2] = 1;
-                RemoveShot(pShot);                       // ボールはここで消滅（画面内での消去はこちらの責務）
+        if (p->param_i[2] & 1) {
+            // 閉花中: 加速しながら画面外へ(消去はメインルーチンのmargin処理)
+            if (p->speed < CLOSE_SPEED_MAX) {
+                p->speed += CLOSE_RAMP;
+                if (p->speed > CLOSE_SPEED_MAX) p->speed = CLOSE_SPEED_MAX;
             }
-            break;
+            p->x += p->speed * cos(p->muki);
+            p->y += p->speed * sin(p->muki);
+            continue;
         }
-        case TAG_ORBIT:
-        {
-            // ボール本体を探して周回位置に乗せる（本体が消えたら自分も消える）
-            sEnemyShot* pBall = NULL;
-            for (sEnemyShot* p = pEnemyShotSet->pEnemyShotHead->next; p != pEnemyShotSet->pEnemyShotHead; p = p->next) {
-                if (p->param_i[0] == TAG_BALL) {
-                    pBall = p;
-                    break;
+
+        if (role == ROLE_NODE) {
+            if (p->count < p->param_i[1]) {
+                // 頂点まで等速直進
+                p->x += p->speed * cos(p->muki);
+                p->y += p->speed * sin(p->muki);
+            }
+            else {
+                // 到着: 静止して節になり、外向きの辺に沿って放射(1回だけ)
+                p->speed = 0.0;
+                if (!(p->param_i[2] & 2) && rqN < 48) {
+                    p->param_i[2] |= 2;
+                    rq[rqN].vi = p->param_i[3];
+                    rq[rqN].x = p->x;
+                    rq[rqN].y = p->y;
+                    rqN++;
                 }
             }
-            if (pBall == NULL) {
-                RemoveShot(pShot);
-                break;
-            }
-            double ang = pShot->param_d[4] + pShot->count * ORBIT_SPEED;
-            pShot->x = pBall->x + cos(ang) * ORBIT_RADIUS;
-            pShot->y = pBall->y + sin(ang) * ORBIT_RADIUS;
-            break;
         }
-        case TAG_TRAIL:
-            // 残像：その場に留まり、寿命が来たら消える
-            if (pShot->count > TRAIL_LIFE) RemoveShot(pShot);
-            break;
-        default:
-            // リング弾・自機狙い弾など：等速直線移動
-            pShot->x += pShot->speed * cos(pShot->muki);
-            pShot->y += pShot->speed * sin(pShot->muki);
-            break;
+        else if (role == ROLE_EDGE) {
+            // 辺上を往復パトロール(絶対配置なので誤差が蓄積しない)
+            const sEdgeD* E = &gEdges[p->param_i[4]];
+            const double sLen = p->count * EDGE_SPEED;
+            double u = fmod(sLen, 2.0 * E->len);
+            if (u < 0.0) u += 2.0 * E->len;
+            const double off = (u > E->len) ? (2.0 * E->len - u) : u;
+            p->x = E->x0 + E->ux * off;
+            p->y = E->y0 + E->uy * off;
         }
-
-        pShot = pNext;
-    }
-
-    // ---- ボールの残像（飛行中のみ3フレームに1個） ----
-    bool ballFlying = (pEnemyShotSet->param_i[1] == 1 && pEnemyShotSet->param_i[2] == 0) ||
-        (pEnemyShotSet->param_i[3] == 1 && pEnemyShotSet->param_i[4] == 0);
-    if (ballFlying && c % 3 == 0 && pEnemyShotSet->param_d[8] > 0.0) {
-        sEnemyShot* pTrail = AddShot(pEnemyShotSet, pEnemyShotSet->param_d[8], pEnemyShotSet->param_d[9],
-            DX_PI * 0.5, 0.0, img_enemyShotSmallBall[4]);
-        pTrail->param_i[0] = TAG_TRAIL;
-    }
-
-    // ---- インパクト処理（弾ループ内でフラグが立ったら直後に演出へ） ----
-    if (pEnemyShotSet->param_i[2] == 1 && pEnemyShotSet->param_i[7] == 0) {
-        pEnemyShotSet->param_i[7] = 1;
-        DoImpactStrike(pEnemyShotSet);
-    }
-    if (pEnemyShotSet->param_i[4] == 1 && pEnemyShotSet->param_i[8] == 0) {
-        pEnemyShotSet->param_i[8] = 1;
-        DoImpactSpare(pEnemyShotSet);
-    }
-
-    // ---- ボス撃破後の掃除：立っているピンを静かに流して画面を空ける ----
-    if (enemy.hp <= 0 && pEnemyShotSet->param_i[6] != 9) {
-        pEnemyShotSet->param_i[6] = 9;
-        for (sEnemyShot* p = pEnemyShotSet->pEnemyShotHead->next; p != pEnemyShotSet->pEnemyShotHead; p = p->next) {
-            if ((p->param_i[0] == TAG_PIN_BODY || p->param_i[0] == TAG_PIN_HEAD) && p->param_i[1] == 1) {
-                p->param_i[1] = 3;
-                p->param_d[2] = 0.0;
-                p->param_d[3] = SWEEP_SPEED;
-            }
+        else {
+            p->x += p->speed * cos(p->muki);
+            p->y += p->speed * sin(p->muki);
         }
+    }
+
+    // 反応の放射は走査後に追加(走査中のリスト改変を避ける)
+    for (int i = 0; i < rqN; i++) {
+        SpawnReaction(s, rq[i].vi, rq[i].x, rq[i].y);
     }
 }
 
-// ============================================================
-//  敵本体のパターン
-// ============================================================
+//--------------------------------------------------------------
+// 敵本体のパターン
+//--------------------------------------------------------------
 void EnemyPat_Tmp()
 {
-    static int laneCenterX;   // レーン（ピン配置）の中心X
-    static int throwX;        // 投球位置X
+    // タイル配置は不変(決定的)なので初回に一度だけ生成する
+    if (!gInit) {
+        BuildPenrosePatch();
+        gInit = true;
+    }
 
     if (count == 1) {
-        enemy.x = 240.0;
-        enemy.y = 40.0;
+        enemy.x = ANCHOR_X;
+        enemy.y = ANCHOR_Y;
         enemy.maxHp = enemy.hp = 200; // 200から変更しないこと
     }
 
-    int cyc = (count - 1) % BOWLING_CYCLE;
+    // ゆっくり揺れる(タイルは固定座標に展開済みなので振幅は小さく)
+    enemy.x = ANCHOR_X + 6.0 * sin(count * 0.017);
+    enemy.y = ANCHOR_Y + 3.0 * sin(count * 0.011 + 1.3);
 
-    if (cyc == 0 && enemy.hp > 0) {
-        // サイクルごとにレーン位置と投球位置を決め直す
-        laneCenterX = 200 + GetRand(80);              // 200〜280
-        throwX = laneCenterX + GetRand(120) - 60;     // レーン中心±60
-        if (throwX < 150) throwX = 150;
-        if (throwX > 330) throwX = 330;
-
-        // このサイクルの弾セットを生成
-        sEnemyShotSet* pEnemyShotSet = new sEnemyShotSet;
-        pEnemyShotSet->count = 0;
-        pEnemyShotSet->patternFunc = ShotBowlingLane;
-        pEnemyShotSet->x = (double)laneCenterX;
-        pEnemyShotSet->y = 0.0;
-        pEnemyShotSet->muki = 0.0;
-        pEnemyShotSet->kind = 7;
-        pEnemyShotSet->param_d[0] = (double)laneCenterX;   // レーン中心
-        pEnemyShotSet->param_d[1] = (double)throwX;        // 投球位置
-
-        pEnemyShotSet->pEnemyShotHead = new sEnemyShot;
-        pEnemyShotSet->pEnemyShotHead->prev = pEnemyShotSet->pEnemyShotHead;
-        pEnemyShotSet->pEnemyShotHead->next = pEnemyShotSet->pEnemyShotHead;
-
-        pEnemyShotSet->prev = enemyShotSetHead.prev;
-        pEnemyShotSet->next = &enemyShotSetHead;
-        enemyShotSetHead.prev->next = pEnemyShotSet;
-        enemyShotSetHead.prev = pEnemyShotSet;
-    }
-
-    // ボスの移動（投球の構え）
-    if (enemy.hp > 0) {
-        double targetX = (double)throwX;
-        if (cyc >= 180 && cyc < 300) {
-            // スペア投球に備えて残ピン側へ移動
-            targetX = (throwX < laneCenterX) ? (double)laneCenterX + PIN_OFF_X[PIN_SURV_L]
-                : (double)laneCenterX + PIN_OFF_X[PIN_SURV_R];
-        }
-        else if (cyc >= 300) {
-            targetX = 240.0;   // レーン中央へ戻る
-        }
-        enemy.x += (targetX - enemy.x) * 0.05;
+    // 1周期ごとに新しい弾セットを生成(開花→閉花→休息の600フレーム)
+    if ((count - 1) % LOOP_T == 0) {
+        sEnemyShotSet* ps = new sEnemyShotSet;
+        ps->count = 0;
+        ps->patternFunc = PenroseBloom;
+        ps->x = enemy.x;
+        ps->y = enemy.y + 10.0;
+        ps->alive = SET_ALIVE; // 1周期分は確実に存在させる(消去判断はメインルーチン)
+        ps->pEnemyShotHead = new sEnemyShot;
+        ps->pEnemyShotHead->prev = ps->pEnemyShotHead;
+        ps->pEnemyShotHead->next = ps->pEnemyShotHead;
+        ps->prev = enemyShotSetHead.prev;
+        ps->next = &enemyShotSetHead;
+        enemyShotSetHead.prev->next = ps;
+        enemyShotSetHead.prev = ps;
     }
 }

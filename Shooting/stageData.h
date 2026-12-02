@@ -1647,7 +1647,6 @@ extern void EnemyPat_AmplifyEcho_Claude();
 extern void EnemyPat_AmplifyEcho_Qwen();
 extern void EnemyPat_AmplifyEcho_MetaAI();
 extern void EnemyPat_AmplifyEcho_Zai();
-*/
 extern void EnemyPat_Bowling_DeepSeek();
 extern void EnemyPat_Bowling_ChatGPT();
 extern void EnemyPat_Bowling_Gemini();
@@ -1656,3 +1655,12 @@ extern void EnemyPat_Bowling_Claude();
 extern void EnemyPat_Bowling_Qwen();
 extern void EnemyPat_Bowling_MetaAI();
 extern void EnemyPat_Bowling_Zai();
+*/
+extern void EnemyPat_PenroseTile_DeepSeek();
+extern void EnemyPat_PenroseTile_ChatGPT();
+extern void EnemyPat_PenroseTile_Gemini();
+extern void EnemyPat_PenroseTile_Grok();
+extern void EnemyPat_PenroseTile_Claude();
+extern void EnemyPat_PenroseTile_Qwen();
+extern void EnemyPat_PenroseTile_MetaAI();
+extern void EnemyPat_PenroseTile_Zai();
