@@ -1663,7 +1663,6 @@ extern void EnemyPat_PenroseTile_Claude();
 extern void EnemyPat_PenroseTile_Qwen();
 extern void EnemyPat_PenroseTile_MetaAI();
 extern void EnemyPat_PenroseTile_Zai();
-*/
 extern void EnemyPat_ChristmasTree_DeepSeek();
 extern void EnemyPat_ChristmasTree_ChatGPT();
 extern void EnemyPat_ChristmasTree_Gemini();
@@ -1672,3 +1671,12 @@ extern void EnemyPat_ChristmasTree_Claude();
 extern void EnemyPat_ChristmasTree_Qwen();
 extern void EnemyPat_ChristmasTree_MetaAI();
 extern void EnemyPat_ChristmasTree_Zai();
+*/
+extern void EnemyPat_AppakuAkumu_DeepSeek();
+extern void EnemyPat_AppakuAkumu_ChatGPT();
+extern void EnemyPat_AppakuAkumu_Gemini();
+extern void EnemyPat_AppakuAkumu_Grok();
+extern void EnemyPat_AppakuAkumu_Claude();
+extern void EnemyPat_AppakuAkumu_Qwen();
+extern void EnemyPat_AppakuAkumu_MetaAI();
+extern void EnemyPat_AppakuAkumu_Zai();
