@@ -1,335 +1,470 @@
-﻿// enemyPat_Tmp.cpp
-// 敵弾パターン: 星陣『六芒輪転』 ― 敵弾だけで描く回転六芒星の魔法陣
+﻿// ============================================================================
+//  enemyPat_tmp.cpp
+//  星陣「七刻詠唱 ― Seven Chant」
+//  既存の弾画像を「並べて」魔方陣を描く、ボス用スペルパターン(単一ファイル)
 //
-// ---------------------------------------------------------------
-// [コンセプト]
-//   ボスの足元に敵弾だけで六芒星の魔法陣を「召喚」し、外陣と内輪を
-//   逆回転させて詠唱 → 発動の瞬間に陣を構成する全弾を一斉に解放する。
-//   専用素材は使わず、既存の弾種の「配置と運動」だけで魔法陣を表現する。
+//  ─ 魔方陣の構成(すべて既存弾の静的配置で描く。専用素材は不要) ─
+//    外環の輪(28)         : 大玉(20x20) シアン     半径170 等間隔
+//    五芒星の頂点(5)      : 菱形弾(4.5x2.5) 白     半径150
+//    五芒星の辺の点線(70) : 小玉(2.5x2.5) 白       各辺14個(頂点kと頂点k+2を結ぶ弦上)
+//    内環の輪(20)         : 中玉(7x7) マゼンタ     半径125(外環と逆回転)
+//    ルーン札(6)          : カード弾(7x5) 黄       半径105(内環と逆回転)
+//    中央の7セグ数字(25)  : 小玉 白                3→2→1→0 のカウントダウン
 //
-// [流れ] (pEnemyShotSet->count 基準 / 60fps前提)
-//   P0 展開   0〜23f   : 半径0→RをeaseOut補間。魔法陣が広がりながら召喚される
-//   P1 詠唱   24〜209f : 外陣 +45°/s、内輪 -90°/s で逆回転(魔法陣の回転演出)
-//   P2 発動   210f〜   : ①六芒星の線72発が辺の向きへ一斉滑走
-//                       ②ルーン6個が6f間隔で12方向のリング弾に炸裂
-//                       ③内輪16発は48f遅れて放射状に脱出(二段攻撃)
-//   発動後は300f周期で再詠唱。詠唱後の空き時間には3-way自機狙いの牽制弾。
+//  ─ 1サイクル(360フレーム)の流れ(敵が生きている間ループ、回転方向は交互) ─
+//    rel   0 : 外周から弾が飛来して減速し、輪/星/札が組み上がる(詠唱開始音)
+//    rel  60 : 中央に「3」表示(数字は回転しない)
+//    rel 120 : 「3」が黄色く爆散 →「2」表示
+//    rel 180 : 「2」が爆散 →「1」表示
+//    rel 240 : 転成! 全構造弾が赤色化&回転3倍加速、「1」が爆散→「0」表示(重低音)
+//    rel 250〜: 五芒星の辺が「辺の延長方向」へ直線ストリーム化(頂点側から順次発射)
+//    rel 262 : 外環は渦、内環はリング波、頂点は鈍速放射、札は自機狙いで一斉放射
+//    rel 300 : 中央の「0」が赤く大爆散
+//    rel 360 : 次の魔方陣(回転角θは引き継ぎ、回転方向を反転)
 //
-// [素材の選定] (enemyPat_sampleForAI.cpp の一覧から抜粋)
-//   中玉・白(6)     : 六芒星の線   … 小玉では線が視認できないため中間サイズを短間隔で並べる
-//   中玉・黄(1)     : ルーン(頂点) … 魔法陣の節目。金色で目立たせる
-//   中玉・シアン(3) : 内輪         … 白の星と色分けし、逆回転が見えるようにする
-//   鱗弾・赤(0)     : リング弾     … 細く速い弾で炸裂感を出す
-//   銃弾・橙(8)     : 牽制弾       … 細身で自機狙いに向く
-//   効果音: 召喚時 sound_enemyCharge / 発動時 sound_enemyShot_extreme
-//           牽制時 sound_enemyShot_light
-//
-// [仕様上の取り決め]
-//   - count / pEnemyShotSet->count / pEnemyShot->count のインクリメントと
-//     画面外の弾の消去はメインルーチンの担当。このファイルでは count を参照するだけ
-//   - GetRand(x) は 0〜x の x+1 種類を返す。±1 の揺らしには GetRand(2)-1 を使う
-//   - 弾はプールから再利用されるため、使用するメンバは生成時に必ず初期化する
-// ---------------------------------------------------------------
+//  ─ 実装メモ ─
+//    ・魔方陣は「剛体」として管理: 各弾はローカル極座標(半径,角度)のみを持ち、
+//      毎フレーム world = center + rotate(local, θ) で配置する。
+//      発射時は現在の回転角からワールド速度へ変換するだけ。
+//    ・count / pEnemyShotSet->count / pEnemyShot->count のインクリメントと
+//      画面外弾の消去はメインルーチンが行う仕様のため、本ファイルでは一切行わない。
+//      (消去を自前で行わないため、放射後の弾は画面外へ飛び出して自然消滅を待つ)
+//    ・GetRand(x) は 0〜x の x+1 種を返すため、±N が欲しい場合は
+//      GetRand(2*N) - N と書くこと。
+//    ・弾プール(sEnemyShot 4096)に対し、同時存在ピークは約250程度。
+// ============================================================================
 
 #include "DxLib.h"
 #include "gv.h"
 #include "imgSoundLoad.h"
 #include <math.h>
 
-// ============================================================
-//  調整パラメータ
-// ============================================================
-static const int    CAST_INTERVAL = 300-100;     // 再詠唱までの間隔(フレーム)
-static const double CIRCLE_Y_OFFSET = 112.0;   // 敵から陣の中心までのオフセット
-static const double R_OUTER = 104.0;   // 魔法陣の外周半径(480x480の画面内に収まる範囲)
-static const double R_INNER = 45.0;    // 内輪の半径
-static const int    N_EDGE_SHOT = 12*2;      // 六芒星の1辺あたりの弾数
-static const int    N_INNER_SHOT = 16*2;      // 内輪の弾数
-static const int    DEPLOY_FRAMES = 24;      // 展開にかかるフレーム数
-static const int    ACTIVATE_FRAME = 210-100;     // 発動フレーム(set count 基準)
-static const double OMEGA_OUTER = 45.0 / 60.0 * (DX_PI / 180.0); // 外陣の角速度 rad/frame(+45°/s)
-static const double OMEGA_INNER = -90.0 / 60.0 * (DX_PI / 180.0); // 内輪の角速度 rad/frame(-90°/s)
-static const double LINE_SPEED = 3.2;     // 星の線の解放速度
-static const double RING_SPEED = 4.5;     // ルーンのリング弾の速度
-static const double INNER_SPEED = 4.0;     // 内輪の脱出速度
-static const int    INNER_DELAY = 48;      // 発動から内輪の解放までの遅延フレーム
-static const int    N_RING_SHOT = 12;      // ルーン1個あたりのリング弾数
-static const int    RUNE_STAGGER = 6;       // ルーン炸裂の時間差(フレーム)
+// ---------------------------------------------------------------------------
+//  定数
+// ---------------------------------------------------------------------------
 
-// ============================================================
-//  弾ごとの状態管理(param_i / param_d の用途)
-// ============================================================
-// param_i[0] : 状態       0=ORBIT(陣に保持されて回転) 1=FREE(等速直進)
-// param_i[1] : 役割       0=なし 1=ルーン 2=星の線 3=内輪
-// param_i[2] : ルーン番号(0〜5) 発動の時間差に使用
-// param_i[3] : 解放済みフラグ
-// param_d[0] : 陣内の基準偏角(rad)
-// param_d[1] : 陣内の動径
-// param_d[2] : 解放方向(星の線: 辺の向き。解放時に回転分を加算)
-// param_d[3] : 角速度(rad/frame)
+// 弾の色index(img_enemyShotXXX[色] の添字): 0:赤 1:黄 2:緑 3:シアン 4:青
+//                                            5:マゼンタ 6:白 7:黒 8:橙
+static const int COL_RED = 0;
+static const int COL_YEL = 1;
+static const int COL_GRN = 2;
+static const int COL_CYA = 3;
+static const int COL_MAG = 5;
+static const int COL_WHI = 6;
 
-static const int ST_ORBIT = 0;
-static const int ST_FREE = 1;
+// 魔方陣ジオメトリ(ゲーム画面 480x480)
+static const double MC_CX = 240.0;          // 魔方陣中心X(画面中央)
+static const double MC_CY = 250.0;          // 魔方陣中心Y(敵は画面上端にいる)
+static const double R_RING_OUT = 170.0;     // 外環半径
+static const double R_STAR = 150.0;     // 五芒星(頂点)半径
+static const double R_RING_IN = 125.0;     // 内環半径
+static const double R_CARD = 105.0;     // ルーン札半径
 
-static const int PT_NONE = 0;
-static const int PT_RUNE = 1;
-static const int PT_LINE = 2;
-static const int PT_INNER = 3;
+static const int N_RING_OUT = 28;          // 外環の弾数
+static const int N_RING_IN = 20;          // 内環の弾数
+static const int N_STAR_V = 5;           // 五芒星の頂点数
+static const int N_STAR_EDGE = 14;          // 1辺あたりの点線弾数
+static const int N_CARD = 6;           // ルーン札数
 
-// ============================================================
-//  共通ヘルパー
-// ============================================================
+static const double SPIN_A = 0.5 * DX_PI / 180.0;   // 外環+五芒星の角速度(rad/frame)
+static const double SPIN_B = -0.7 * DX_PI / 180.0;   // 内環+札の角速度(逆回転)
 
-// 展開中の半径係数(0→1, easeOutCubic: 減速しながら広がる)
-static double DeployFactor(int t)
+static const int CYCLE = 360;               // 1サイクルのフレーム数
+
+// 弾の役割 (param_i[0])
+enum eRole {
+    ROLE_RING_OUT = 0,      // 外環
+    ROLE_RING_IN = 1,      // 内環
+    ROLE_STAR_V = 2,      // 五芒星の頂点
+    ROLE_STAR_E = 3,      // 五芒星の辺
+    ROLE_CARD = 4,      // ルーン札
+    ROLE_DIGIT = 5,      // 中央の7セグ数字
+    ROLE_FREE = 6       // 自由弾(等速直線のみ)
+};
+
+// 弾の状態 (param_i[1])
+enum eState {
+    ST_IN = 0,          // 飛来中(スロットへ減速接近)
+    ST_FORM = 1,          // 組み込み済み(剛体回転に追従)
+    ST_ACT = 2,          // 放射後(等速直線)
+    ST_CHARGE = 3           // 転成済み(赤色化・発射待ち)
+};
+
+// 7セグの点灯マスク(セグメント: 0:A上 1:B右上 2:C右下 3:D下 4:E左下 5:F左上 6:G中)
+static const int DIGIT_SEG[10][7] = {
+    {1,1,1,1,1,1,0}, // 0
+    {0,1,1,0,0,0,0}, // 1
+    {1,1,0,1,1,0,1}, // 2
+    {1,1,1,1,0,0,1}, // 3
+    {0,1,1,0,1,1,1}, // 4
+    {1,0,1,1,0,1,1}, // 5
+    {1,0,1,1,1,1,1}, // 6
+    {1,1,1,0,0,0,0}, // 7
+    {1,1,1,1,1,1,1}, // 8
+    {1,1,1,1,0,1,1}, // 9
+};
+
+// ---------------------------------------------------------------------------
+//  ヘルパ
+// ---------------------------------------------------------------------------
+
+// 弾をリストに追加(サンプルと同一のリンク方式)
+static sEnemyShot* AddShot(sEnemyShotSet* pSet, double x, double y,
+    double muki, double speed, int kind, int role)
 {
-    if (t >= DEPLOY_FRAMES) return 1.0;
-    double x = (double)t / (double)DEPLOY_FRAMES;
-    return 1.0 - (1.0 - x) * (1.0 - x) * (1.0 - x);
+    sEnemyShot* p = new sEnemyShot;
+    p->x = x;
+    p->y = y;
+    p->muki = muki;
+    p->speed = speed;
+    p->kind = kind;
+    p->param_i[0] = role;
+    p->param_i[1] = ST_ACT;         // 既定は等速直線(自由弾)
+    p->prev = pSet->pEnemyShotHead->prev;
+    p->next = pSet->pEnemyShotHead;
+    pSet->pEnemyShotHead->prev->next = p;
+    pSet->pEnemyShotHead->prev = p;
+    return p;
 }
 
-// 弾を1発生成してセットの連結リスト末尾へ登録する
-static sEnemyShot* AddShot(sEnemyShotSet* pEnemyShotSet, double x, double y,
-    double muki, double speed, int kind,
-    int state, int role, double angle, double radius)
+// 構造弾(魔方陣の部品)を1個生成。
+// スロットの外側(半径+50〜90、最大215)に出現し、スロットへ減速接近する。
+// (画面+マージン20px の内側に収まるよう出現半径は215でクランプ)
+static void SpawnStructBullet(sEnemyShotSet* pSet, int role, int layerB,
+    double r, double a, double sub,
+    int kind, int kindRed, int fireDelay)
 {
-    sEnemyShot* pEnemyShot = new sEnemyShot;
+    double th = (layerB != 0) ? pSet->param_d[2] : pSet->param_d[0];
+    double dir = a + th;                    // スロットのワールド方向
+    double spawnR = r + 50.0 + GetRand(40);  // 50〜90 外側(0〜40 の41種)
+    if (spawnR > 215.0) spawnR = 215.0;
+    double sx = MC_CX + spawnR * cos(dir) + GetRand(9) - 4.0;
+    double sy = MC_CY + spawnR * sin(dir) + GetRand(9) - 4.0;
 
-    // プールは再利用されるため、使用する項目はすべて明示的に初期化する
-    pEnemyShot->count = 0;              // インクリメントはメインルーチン担当
-    pEnemyShot->x = x;
-    pEnemyShot->y = y;
-    pEnemyShot->muki = muki;
-    pEnemyShot->speed = speed;
-    pEnemyShot->kind = kind;
-    for (int i = 0; i < 16; i++) {
-        pEnemyShot->param_i[i] = 0;
-        pEnemyShot->param_d[i] = 0.0;
+    sEnemyShot* p = AddShot(pSet, sx, sy, 0.0, 0.0, kind, role);
+    p->param_i[1] = ST_IN;
+    p->param_i[2] = fireDelay;   // 転成(rel 240)後の発射遅延フレーム
+    p->param_i[3] = kindRed;     // 転成後の色
+    p->param_i[4] = layerB;      // 所属レイヤー(0:A外環+星 / 1:B内環+札)
+    p->param_d[0] = r;           // ローカル半径
+    p->param_d[1] = a;           // ローカル角度
+    p->param_d[4] = sub;         // 補助情報(辺の延長方向など)
+}
+
+// 魔方陣本体(外環+五芒星+内環+札=計129発)の生成
+static void SpawnStructure(sEnemyShotSet* pSet)
+{
+    // 外環: 大玉シアン(レイヤーA: 正回転)
+    for (int i = 0; i < N_RING_OUT; i++) {
+        double a = i * 2.0 * DX_PI / N_RING_OUT;
+        SpawnStructBullet(pSet, ROLE_RING_OUT, 0, R_RING_OUT, a, 0.0,
+            img_enemyShotLargeBall[COL_CYA],
+            img_enemyShotLargeBall[COL_RED], 22);
     }
-    pEnemyShot->param_i[0] = state;
-    pEnemyShot->param_i[1] = role;
-    pEnemyShot->param_d[0] = angle;
-    pEnemyShot->param_d[1] = radius;
-
-    // リスト末尾へ追加
-    pEnemyShot->prev = pEnemyShotSet->pEnemyShotHead->prev;
-    pEnemyShot->next = pEnemyShotSet->pEnemyShotHead;
-    pEnemyShotSet->pEnemyShotHead->prev->next = pEnemyShot;
-    pEnemyShotSet->pEnemyShotHead->prev = pEnemyShot;
-
-    return pEnemyShot;
-}
-
-// 弾セットを生成して全体リストへ登録する
-static sEnemyShotSet* CreateShotSet(double x, double y,
-    void (*patternFunc)(sEnemyShotSet*), int alive)
-{
-    sEnemyShotSet* pEnemyShotSet = new sEnemyShotSet;
-
-    pEnemyShotSet->count = 0;           // インクリメントはメインルーチン担当
-    pEnemyShotSet->patternFunc = patternFunc;
-    pEnemyShotSet->x = x;
-    pEnemyShotSet->y = y;
-    pEnemyShotSet->muki = 0.0;
-    pEnemyShotSet->kind = 0;
-    pEnemyShotSet->alive = alive;
-    for (int i = 0; i < 16; i++) {
-        pEnemyShotSet->param_i[i] = 0;
-        pEnemyShotSet->param_d[i] = 0.0;
+    // 五芒星の頂点: 菱形弾白(レイヤーA)。頂点1つが真上に来るよう-90°
+    for (int k = 0; k < N_STAR_V; k++) {
+        double a = -DX_PI / 2 + k * 2.0 * DX_PI / N_STAR_V;
+        SpawnStructBullet(pSet, ROLE_STAR_V, 0, R_STAR, a, 0.0,
+            img_enemyShotDiamond[COL_WHI],
+            img_enemyShotDiamond[COL_RED], 22);
     }
-
-    pEnemyShotSet->pEnemyShotHead = new sEnemyShot;
-    pEnemyShotSet->pEnemyShotHead->prev = pEnemyShotSet->pEnemyShotHead;
-    pEnemyShotSet->pEnemyShotHead->next = pEnemyShotSet->pEnemyShotHead;
-
-    pEnemyShotSet->prev = enemyShotSetHead.prev;
-    pEnemyShotSet->next = &enemyShotSetHead;
-    enemyShotSetHead.prev->next = pEnemyShotSet;
-    enemyShotSetHead.prev = pEnemyShotSet;
-
-    return pEnemyShotSet;
-}
-
-// ============================================================
-//  弾セットのパターン関数
-// ============================================================
-
-// 牽制弾用: 等速直進
-static void ShotStraight(sEnemyShotSet* pEnemyShotSet)
-{
-    sEnemyShot* pShot = pEnemyShotSet->pEnemyShotHead->next;
-    while (pShot != pEnemyShotSet->pEnemyShotHead) {
-        pShot->x += pShot->speed * cos(pShot->muki);
-        pShot->y += pShot->speed * sin(pShot->muki);
-        pShot = pShot->next;
-    }
-}
-
-// 魔法陣本体: 配置 → 逆回転の詠唱 → 一斉解放 を管理する
-static void ShotMagicCircle(sEnemyShotSet* pEnemyShotSet)
-{
-    const int t = pEnemyShotSet->count;    // 参照のみ(更新はメインルーチン)
-    const double factor = DeployFactor(t);
-
-    // ---- 詠唱の最初のフレーム: 陣を構成する弾を配置する ----
-    if (t == 0) {
-        const double cx = pEnemyShotSet->x;
-        const double cy = pEnemyShotSet->y;
-        const double base = pEnemyShotSet->param_d[0];   // 六芒星の基準角度
-
-        // (1) ルーン: 外周の6頂点(中玉・黄)
-        for (int k = 0; k < 6; k++) {
-            double ang = base + k * (DX_PI / 3.0);
-            sEnemyShot* pShot = AddShot(pEnemyShotSet, cx, cy, 0.0, 0.0,
-                img_enemyShotMediumBall[1],
-                ST_ORBIT, PT_RUNE, ang, R_OUTER);
-            pShot->param_i[2] = k;             // ルーン番号(発動の時間差用)
-            pShot->param_d[3] = OMEGA_OUTER;   // 外陣と一緒に回転
+    // 五芒星の辺: 小玉白の点線。頂点kと2つ隣の頂点k+2を結ぶ弦上に等間隔配置
+    for (int k = 0; k < N_STAR_V; k++) {
+        double a1 = -DX_PI / 2 + k * 2.0 * DX_PI / N_STAR_V;
+        double a2 = a1 + 2.0 * 2.0 * DX_PI / N_STAR_V;   // 2つ隣(五芒星の結び方)
+        double x1 = R_STAR * cos(a1), y1 = R_STAR * sin(a1);
+        double x2 = R_STAR * cos(a2), y2 = R_STAR * sin(a2);
+        double chord = atan2(y2 - y1, x2 - x1);          // 辺の方向(ローカル系)
+        for (int j = 1; j <= N_STAR_EDGE; j++) {
+            double t = (double)j / (N_STAR_EDGE + 1);
+            double px = x1 + (x2 - x1) * t;
+            double py = y1 + (y2 - y1) * t;
+            SpawnStructBullet(pSet, ROLE_STAR_E, 0,
+                sqrt(px * px + py * py), atan2(py, px), chord,
+                img_enemyShotSmallBall[COL_WHI],
+                img_enemyShotSmallBall[COL_RED], 8 + j * 2);
         }
+    }
+    // 内環: 中玉マゼンタ(レイヤーB: 逆回転)。外環とズラすため半刻オフセット
+    for (int i = 0; i < N_RING_IN; i++) {
+        double a = (i + 0.5) * 2.0 * DX_PI / N_RING_IN;
+        SpawnStructBullet(pSet, ROLE_RING_IN, 1, R_RING_IN, a, 0.0,
+            img_enemyShotMediumBall[COL_MAG],
+            img_enemyShotMediumBall[COL_RED], 22);
+    }
+    // ルーン札: カード弾黄(レイヤーB)
+    for (int k = 0; k < N_CARD; k++) {
+        double a = DX_PI / 6 + k * 2.0 * DX_PI / N_CARD;
+        SpawnStructBullet(pSet, ROLE_CARD, 1, R_CARD, a, 0.0,
+            img_enemyShotCard[COL_YEL],
+            img_enemyShotCard[COL_RED], 22);
+    }
+}
 
-        // (2) 六芒星の線: 各頂点から2つ隣の頂点へ結んだ6本の辺(中玉・白)
-        //     辺の両端はルーンと共有するので端点には置かない
-        for (int e = 0; e < 6; e++) {
-            double aa = base + e * (DX_PI / 3.0);
-            double ab = base + ((e + 2) % 6) * (DX_PI / 3.0);
-            double ax = cx + R_OUTER * cos(aa);
-            double ay = cy + R_OUTER * sin(aa);
-            double bx = cx + R_OUTER * cos(ab);
-            double by = cy + R_OUTER * sin(ab);
-            double dir = atan2(by - ay, bx - ax);   // 辺の向き(解放方向の基準)
+// 中央の7セグ数字を生成(1セグメント=小玉5個、白)。
+// 数字は回転しない。中心の周囲(半径40〜70)に出現してから定位置へ収まる。
+static void SpawnDigit(sEnemyShotSet* pSet, int num)
+{
+    const double W = 12.0;      // セグメント枠 半幅
+    const double H = 22.0;      // セグメント枠 半高
+    for (int s = 0; s < 7; s++) {
+        if (DIGIT_SEG[num][s] == 0) continue;
+        double x1, y1, x2, y2;
+        switch (s) {
+        case 0: x1 = -W; y1 = -H; x2 = W; y2 = -H; break;   // A 上
+        case 1: x1 = W; y1 = -H; x2 = W; y2 = 0; break;   // B 右上
+        case 2: x1 = W; y1 = 0; x2 = W; y2 = H; break;   // C 右下
+        case 3: x1 = -W; y1 = H; x2 = W; y2 = H; break;   // D 下
+        case 4: x1 = -W; y1 = 0; x2 = -W; y2 = H; break;   // E 左下
+        case 5: x1 = -W; y1 = -H; x2 = -W; y2 = 0; break;   // F 左上
+        default: x1 = -W; y1 = 0; x2 = W; y2 = 0; break;    // G 中
+        }
+        for (int i = 0; i < 5; i++) {
+            double t = i / 4.0;
+            double dx = x1 + (x2 - x1) * t;   // 中心からのオフセット
+            double dy = y1 + (y2 - y1) * t;
+            double sa = GetRand(359) * DX_PI / 180.0;
+            double sr = 40.0 + GetRand(30);
+            sEnemyShot* p = AddShot(pSet,
+                MC_CX + sr * cos(sa), MC_CY + sr * sin(sa),
+                0.0, 0.0,
+                img_enemyShotSmallBall[COL_WHI], ROLE_DIGIT);
+            p->param_i[1] = ST_IN;
+            p->param_d[0] = dx;
+            p->param_d[1] = dy;
+        }
+    }
+}
 
-            for (int k = 1; k <= N_EDGE_SHOT; k++) {
-                double s = (double)k / (double)(N_EDGE_SHOT + 1);
-                double sx = ax + (bx - ax) * s;
-                double sy = ay + (by - ay) * s;
-                sEnemyShot* pShot = AddShot(pEnemyShotSet, cx, cy, 0.0, 0.0,
-                    img_enemyShotMediumBall[6],
-                    ST_ORBIT, PT_LINE,
-                    atan2(sy - cy, sx - cx),              // 陣内の偏角
-                    sqrt((sx - cx) * (sx - cx) + (sy - cy) * (sy - cy))); // 陣内の動径
-                pShot->param_d[2] = dir;          // 解放方向(回転分は解放時に加算)
-                pShot->param_d[3] = OMEGA_OUTER;
+// 表示中の数字を爆散(色を変えて中心から全方向へ)。
+static void BurstDigits(sEnemyShotSet* pSet, double speed, int color)
+{
+    sEnemyShot* p = pSet->pEnemyShotHead->next;
+    while (p != pSet->pEnemyShotHead) {
+        if (p->param_i[0] == ROLE_DIGIT && p->param_i[1] != ST_ACT) {
+            p->param_i[1] = ST_ACT;
+            p->kind = img_enemyShotSmallBall[color];
+            p->speed = speed;
+            p->muki = atan2(p->y - MC_CY, p->x - MC_CX)
+                + (GetRand(41) - 20) / 100.0;
+        }
+        p = p->next;
+    }
+}
+
+// 詠唱中の軽いプレッシャー: 2way狙い弾(緑の小玉)
+static void AimedVolley(sEnemyShotSet* pSet)
+{
+    double base = atan2(player.y - enemy.y, player.x - enemy.x);
+    for (int i = 0; i < 2; i++) {
+        AddShot(pSet, enemy.x, enemy.y + 10.0,
+            base + (i - 0.5) * 0.24, 2.2,
+            img_enemyShotSmallBall[COL_GRN], ROLE_FREE);
+    }
+}
+
+// 転成発射: 役割ごとに放射方向を決め、等速直線弾へ遷移させる
+static void FireCharged(sEnemyShot* p, sEnemyShotSet* pSet)
+{
+    double th = (p->param_i[4] != 0) ? pSet->param_d[2] : pSet->param_d[0];
+    double ra = p->param_d[1] + th;                      // ワールド系の動径方向
+    double tang = (pSet->param_d[1] >= 0.0) ? 1.0 : -1.0;  // 渦の巻き方向(レイヤーA用)
+
+    p->param_i[1] = ST_ACT;
+    switch (p->param_i[0]) {
+    case ROLE_RING_OUT: {   // 外環: 動径2.2+接線1.2 の渦リング
+        double vx = 2.2 * cos(ra) - 1.2 * sin(ra) * tang;
+        double vy = 2.2 * sin(ra) + 1.2 * cos(ra) * tang;
+        p->speed = sqrt(vx * vx + vy * vy);
+        p->muki = atan2(vy, vx);
+        break;
+    }
+    case ROLE_RING_IN:      // 内環: 広がるリング波
+        p->speed = 2.6;
+        p->muki = ra;
+        break;
+    case ROLE_STAR_V:       // 頂点: 鈍速の動径弾
+        p->speed = 1.8;
+        p->muki = ra;
+        break;
+    case ROLE_STAR_E: {     // 辺: 辺の延長方向(外向き側を選択)の直線ストリーム
+        double d = p->param_d[4] + th;
+        if (cos(d) * (p->x - MC_CX) + sin(d) * (p->y - MC_CY) < 0.0) d += DX_PI;
+        p->speed = 3.5;
+        p->muki = d;
+        break;
+    }
+    case ROLE_CARD:         // 札: 自機狙い
+        p->speed = 3.2;
+        p->muki = atan2(player.y - p->y, player.x - p->x);
+        break;
+    default:
+        break;
+    }
+}
+
+// ===========================================================================
+//  魔方陣パターン本体(pEnemyShotSet->count を 0..359 のサイクルで回す)
+// ===========================================================================
+static void ShotMagicCircle(sEnemyShotSet* pSet)
+{
+    int rel = pSet->count % CYCLE;      // サイクル内の位置
+
+    // ---- 新しい魔方陣の詠唱開始(初回は count の値に関わらず必ず実行) ----
+    if (rel == 0 || pSet->param_i[5] == 0) {
+        pSet->param_i[5]++;             // 周回数+1
+        pSet->param_d[1] = (pSet->param_i[5] % 2 == 1) ? SPIN_A : -SPIN_A;
+        pSet->param_d[3] = (pSet->param_i[5] % 2 == 1) ? SPIN_B : -SPIN_B;
+        StopAndPlaySoundMem(sound_enemyCharge);
+        SpawnStructure(pSet);
+    }
+
+    // ---- 旧数字の爆散(新数字より先に処理すること) ----
+    if (rel == 120 || rel == 180 || rel == 240) {
+        BurstDigits(pSet, 2.4, COL_YEL);
+    }
+
+    // ---- 7セグカウントダウン 3→2→1→0 ----
+    if (rel == 60 || rel == 120 || rel == 180 || rel == 240) {
+        static const int chant[4] = { 3, 2, 1, 0 };
+        SpawnDigit(pSet, chant[(rel - 60) / 60]);
+        StopAndPlaySoundMem(sound_enemyShot_light);
+    }
+
+    // ---- 詠唱中の軽い狙い弾 ----
+    if (rel == 80 || rel == 140 || rel == 200) {
+        AimedVolley(pSet);
+    }
+
+    // ---- rel 240: 転成(全構造弾を赤色化し、発射時刻を設定) ----
+    if (rel == 240) {
+        StopAndPlaySoundMem(sound_enemyShot_heavy);
+        sEnemyShot* p = pSet->pEnemyShotHead->next;
+        while (p != pSet->pEnemyShotHead) {
+            int role = p->param_i[0];
+            if (role <= ROLE_CARD &&
+                (p->param_i[1] == ST_IN || p->param_i[1] == ST_FORM)) {
+                p->param_i[1] = ST_CHARGE;
+                p->kind = p->param_i[3];               // 赤色へ変色
+                p->param_i[5] = pSet->count + p->param_i[2]; // 発射フレーム(絶対)
+            }
+            p = p->next;
+        }
+    }
+
+    // ---- rel 300: 中央の「0」の大爆散(赤) ----
+    if (rel == 300) {
+        BurstDigits(pSet, 3.4, COL_RED);
+    }
+
+    // ---- 回転角の更新(詠唱開始rel60から。転成直前rel240〜269は3倍に加速) ----
+    if (rel >= 60) {
+        double acc = (rel >= 240 && rel < 270) ? 3.0 : 1.0;
+        pSet->param_d[0] += pSet->param_d[1] * acc;   // θA(外環+五芒星)
+        pSet->param_d[2] += pSet->param_d[3] * acc;   // θB(内環+札)
+    }
+    double thA = pSet->param_d[0];
+    double thB = pSet->param_d[2];
+
+    // ---- 全弾の状態更新 ----
+    sEnemyShot* p = pSet->pEnemyShotHead->next;
+    while (p != pSet->pEnemyShotHead) {
+        int state = p->param_i[1];
+        if (state == ST_IN) {
+            // スロット(数字は固定点、構造弾は回転レイヤー上)へ減速接近
+            double tx, ty, ease, cap;
+            if (p->param_i[0] == ROLE_DIGIT) {
+                tx = MC_CX + p->param_d[0];
+                ty = MC_CY + p->param_d[1];
+                ease = 0.18;  cap = 20.0;
+            }
+            else {
+                double th = (p->param_i[4] != 0) ? thB : thA;
+                double a = p->param_d[1] + th;
+                tx = MC_CX + p->param_d[0] * cos(a);
+                ty = MC_CY + p->param_d[0] * sin(a);
+                ease = 0.12;  cap = 14.0;
+            }
+            double dx = tx - p->x, dy = ty - p->y;
+            double dist = sqrt(dx * dx + dy * dy);
+            if (dist < 3.0) {
+                p->x = tx;  p->y = ty;
+                p->param_i[1] = ST_FORM;
+            }
+            else {
+                double step = ease * dist;
+                if (step > cap) step = cap;
+                p->muki = atan2(dy, dx);
+                p->x += dx / dist * step;
+                p->y += dy / dist * step;
             }
         }
-
-        // (3) 内輪: 星の内側で逆向きに回転する装飾リング(中玉・シアン)
-        for (int k = 0; k < N_INNER_SHOT; k++) {
-            double ang = base + (DX_PI / 6.0) + k * (2.0 * DX_PI / (double)N_INNER_SHOT);
-            sEnemyShot* pShot = AddShot(pEnemyShotSet, cx, cy, 0.0, 0.0,
-                img_enemyShotMediumBall[3],
-                ST_ORBIT, PT_INNER, ang, R_INNER);
-            pShot->param_d[3] = OMEGA_INNER;      // 外陣と逆回転
-        }
-        return;   // 配置フレームはここで終了(次フレームから回転開始)
-    }
-
-    // ---- 発動の瞬間 ----
-    if (t == ACTIVATE_FRAME) {
-        StopAndPlaySoundMem(sound_enemyShot_extreme);
-    }
-
-    sEnemyShot* pShot = pEnemyShotSet->pEnemyShotHead->next;
-    while (pShot != pEnemyShotSet->pEnemyShotHead) {
-        sEnemyShot* pNext = pShot->next;   // 炸裂時に弾を追加するため先に保存
-
-        if (pShot->param_i[0] == ST_ORBIT) {
-            // 陣に保持された弾: 中心の周りの極座標から毎フレーム再計算
-            // (角度を個別積算しないので陣が歪まない)
-            double rad = pShot->param_d[1] * factor;
-            double ang = pShot->param_d[0] + pShot->param_d[3] * t;
-            pShot->x = pEnemyShotSet->x + rad * cos(ang);
-            pShot->y = pEnemyShotSet->y + rad * sin(ang);
-
-            // 解放判定(各弾1回だけ。== ではなく >= なのでフレーム飛ばしにも強い)
-            if (pShot->param_i[3] == 0) {
-                int releaseAt = ACTIVATE_FRAME;
-                if (pShot->param_i[1] == PT_INNER) releaseAt += INNER_DELAY;
-                if (pShot->param_i[1] == PT_RUNE)  releaseAt += pShot->param_i[2] * RUNE_STAGGER;
-
-                if (t >= releaseAt) {
-                    pShot->param_i[3] = 1;
-
-                    if (pShot->param_i[1] == PT_LINE) {
-                        // 星の線: 辺の向きへ一斉滑走(陣の回転分を加算して現在の向きへ)
-                        pShot->muki = pShot->param_d[2] + pShot->param_d[3] * t;
-                        pShot->speed = LINE_SPEED;
-                        pShot->param_i[0] = ST_FREE;
-                    }
-                    else if (pShot->param_i[1] == PT_INNER) {
-                        // 内輪: 現在位置から放射状に脱出(星の抜け道で待つ相手を捉える二段攻撃)
-                        pShot->muki = atan2(pShot->y - pEnemyShotSet->y,
-                            pShot->x - pEnemyShotSet->x);
-                        pShot->speed = INNER_SPEED;
-                        pShot->param_i[0] = ST_FREE;
-                    }
-                    else if (pShot->param_i[1] == PT_RUNE) {
-                        // ルーン: 12方向のリング弾に炸裂(自分はその1発目に転用)
-                        double phase = pShot->param_i[2] * (20.0 * DX_PI / 180.0);
-                        pShot->muki = phase;
-                        pShot->speed = RING_SPEED;
-                        pShot->kind = img_enemyShotScale[0];
-                        pShot->param_i[0] = ST_FREE;
-
-                        for (int k = 1; k < N_RING_SHOT; k++) {
-                            AddShot(pEnemyShotSet, pShot->x, pShot->y,
-                                phase + k * (2.0 * DX_PI / (double)N_RING_SHOT),
-                                RING_SPEED, img_enemyShotScale[0],
-                                ST_FREE, PT_NONE, 0.0, 0.0);
-                        }
-                    }
-                }
+        else if (state == ST_FORM) {
+            // 魔方陣の剛体として配置(数字は回転しない)
+            if (p->param_i[0] == ROLE_DIGIT) {
+                p->x = MC_CX + p->param_d[0];
+                p->y = MC_CY + p->param_d[1];
+            }
+            else {
+                double th = (p->param_i[4] != 0) ? thB : thA;
+                double a = p->param_d[1] + th;
+                p->x = MC_CX + p->param_d[0] * cos(a);
+                p->y = MC_CY + p->param_d[0] * sin(a);
+                p->muki = a + DX_PI / 2;              // 接線方向を向く(描画用)
             }
         }
-
-        if (pShot->param_i[0] == ST_FREE) {
-            // 自由飛行: 等速直進(画面外の消去はメインルーチン)
-            pShot->x += pShot->speed * cos(pShot->muki);
-            pShot->y += pShot->speed * sin(pShot->muki);
+        else if (state == ST_CHARGE) {
+            // 赤熱化済み。回転に追従しつつ発射時刻を待つ
+            double th = (p->param_i[4] != 0) ? thB : thA;
+            double a = p->param_d[1] + th;
+            p->x = MC_CX + p->param_d[0] * cos(a);
+            p->y = MC_CY + p->param_d[0] * sin(a);
+            if (pSet->count >= p->param_i[5]) FireCharged(p, pSet);
         }
-
-        pShot = pNext;
+        else {  // ST_ACT: 等速直線(画面外への消去はメインルーチンが行う)
+            p->x += p->speed * cos(p->muki);
+            p->y += p->speed * sin(p->muki);
+        }
+        p = p->next;
     }
 }
 
-// ============================================================
-//  敵本体のパターン
-// ============================================================
-
-// 敵本体のパターン: 星陣『六芒輪転』
+// ===========================================================================
+//  敵本体のパターン: 星陣「七刻詠唱」
+// ===========================================================================
 void EnemyPat_Tmp()
 {
+    static int muki;
+
     if (count == 1) {
-        // ゲーム画面は 480x480
         enemy.x = 240.0;
-        enemy.y = 48.0;
-        enemy.maxHp = enemy.hp = 200;   // 200から変更しないこと
+        enemy.y = 40.0;
+        enemy.maxHp = enemy.hp = 200;    // 200から変更しないこと
+        muki = 1;
+
+        // 魔方陣用の弾グループを1つだけ生成(以後はShotMagicCircleがサイクル管理)
+        sEnemyShotSet* pEnemyShotSet = new sEnemyShotSet;
+        pEnemyShotSet->count = 0;
+        pEnemyShotSet->patternFunc = ShotMagicCircle;
+        pEnemyShotSet->x = MC_CX;        // 基準位置は魔方陣の中心
+        pEnemyShotSet->y = MC_CY;
+        pEnemyShotSet->kind = 0;
+        pEnemyShotSet->alive = 10000000; // ループし続けるため存在保証を長くする
+        pEnemyShotSet->param_i[5] = 0;   // 周回数(0=初回未実行フラグを兼ねる)
+        pEnemyShotSet->param_d[0] = 0.0; // θA 外環+五芒星の回転角
+        pEnemyShotSet->param_d[2] = 0.0; // θB 内環+札の回転角
+        pEnemyShotSet->pEnemyShotHead = new sEnemyShot;
+        pEnemyShotSet->pEnemyShotHead->prev = pEnemyShotSet->pEnemyShotHead;
+        pEnemyShotSet->pEnemyShotHead->next = pEnemyShotSet->pEnemyShotHead;
+
+        pEnemyShotSet->prev = enemyShotSetHead.prev;
+        pEnemyShotSet->next = &enemyShotSetHead;
+        enemyShotSetHead.prev->next = pEnemyShotSet;
+        enemyShotSetHead.prev = pEnemyShotSet;
     }
-
-    // わずかに浮遊(陣の中心は詠唱開始時に固定されるので処理は単純のまま)
-    enemy.y = 48.0 + sin(count * 0.02) * 6.0;
-
-    int phase = count % CAST_INTERVAL;   // 1周300フレームの呪文ループ
-
-    // ---- 陣の詠唱開始 ----
-    if (phase == 1) {
-        sEnemyShotSet* pEnemyShotSet = CreateShotSet(enemy.x, enemy.y + CIRCLE_Y_OFFSET,
-            ShotMagicCircle, 360);
-        // 六芒星の基準角度: 頂点が真下(プレイヤー側)を向くように
-        // GetRand(2) は 0〜2 の 3種類を返すので (GetRand(2)-1) で -1/0/+1 になる
-        pEnemyShotSet->param_d[0] = DX_PI / 2.0 + (GetRand(2) - 1) * (10.0 * DX_PI / 180.0);
-
-        StopAndPlaySoundMem(sound_enemyCharge);   // 召喚の予告音
-    }
-
-    // ---- 詠唱後の牽制: 3-way自機狙い ----
-    if (phase >= ACTIVATE_FRAME + 30 && phase % 24 == 0) {
-        sEnemyShotSet* pEnemyShotSet = CreateShotSet(enemy.x, enemy.y + 10.0, ShotStraight, 150);
-        double aim = atan2(player.y - pEnemyShotSet->y, player.x - pEnemyShotSet->x);
-        for (int i = -1; i <= 1; i++) {
-            AddShot(pEnemyShotSet, pEnemyShotSet->x, pEnemyShotSet->y,
-                aim + i * 0.21, 3.5, img_enemyShotBullet[8],
-                ST_FREE, PT_NONE, 0.0, 0.0);
-        }
-        StopAndPlaySoundMem(sound_enemyShot_light);
+    else {
+        // ゆったりと左右に揺れて、詠唱(弾の射出)の起点となる
+        enemy.x += 0.6 * (double)muki;
+        if (count % 150 == 75) muki *= -1;
     }
 }
