@@ -1687,7 +1687,6 @@ extern void EnemyPat_MagicCircle_Claude();
 extern void EnemyPat_MagicCircle_Qwen();
 extern void EnemyPat_MagicCircle_MetaAI();
 extern void EnemyPat_MagicCircle_Zai();
-*/
 extern void EnemyPat_MagicSquare_DeepSeek();
 extern void EnemyPat_MagicSquare_ChatGPT();
 extern void EnemyPat_MagicSquare_Gemini();
@@ -1696,3 +1695,12 @@ extern void EnemyPat_MagicSquare_Claude();
 extern void EnemyPat_MagicSquare_Qwen();
 extern void EnemyPat_MagicSquare_MetaAI();
 extern void EnemyPat_MagicSquare_Zai();
+*/
+extern void EnemyPat_WorldsFirst_DeepSeek();
+extern void EnemyPat_WorldsFirst_ChatGPT();
+extern void EnemyPat_WorldsFirst_Gemini();
+extern void EnemyPat_WorldsFirst_Grok();
+extern void EnemyPat_WorldsFirst_Claude();
+extern void EnemyPat_WorldsFirst_Qwen();
+extern void EnemyPat_WorldsFirst_MetaAI();
+extern void EnemyPat_WorldsFirst_Zai();
