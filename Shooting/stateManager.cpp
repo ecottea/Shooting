@@ -80,10 +80,14 @@ bool StateManager::ChangeState(Joutai newState)
 		key[KEY_INPUT_NUMPAD5] = 0;
 		key[KEY_INPUT_V] = 1;
 		key[KEY_INPUT_C] = 0;
+
+		// 傑作選モードでは画面遷移では BGM を変更しない。
+		if (masterpieceMode) break;
+
 		// 遅延ロード
 		loadStageBGM(stageNum);
 		if constexpr (BGM_ENABLED) {
-			int bgmHandle = masterpieceMode ? bgm_masterpiece : stageData[stageNum].bgmHandle;
+			int bgmHandle = stageData[stageNum].bgmHandle;
 			if (currentBGMHandle != bgmHandle) {
 				if (currentBGMHandle != -1) {
 					StopSoundMem(currentBGMHandle);

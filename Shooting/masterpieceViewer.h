@@ -14,4 +14,6 @@ extern std::vector<MasterpieceEntry> masterpieceList;
 extern bool masterpieceMode;
 extern const char* g_masterpieceComment;
 
+void buildMasterpieceBGMList();
+
 int masterpieceMain();

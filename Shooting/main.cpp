@@ -100,12 +100,17 @@ int WINAPI WinMain(HINSTANCE hInstance, HINSTANCE hPrevInstance, LPSTR lpCmdLine
             DrawGraph(0, 0, splashHandle, TRUE);
             ScreenFlip();
 
-            // 未読込のステージがあれば1つロード
-            if (loadedCount < stageDataSize) {
-                loadStageBGM(preloadStage);
-                ++loadedCount;
-                // 次のステージへ（循環）
-                preloadStage = (preloadStage + 1) % stageDataSize;
+            if (masterpieceMode) {
+                buildMasterpieceBGMList();
+            }
+            else {
+                // 未読込のステージがあれば1つロード
+                if (loadedCount < stageDataSize) {
+                    loadStageBGM(preloadStage);
+                    ++loadedCount;
+                    // 次のステージへ（循環）
+                    preloadStage = (preloadStage + 1) % stageDataSize;
+                }
             }
 
             WaitTimer(frameDurationMs);   // CPU負荷軽減 & 約60fps維持

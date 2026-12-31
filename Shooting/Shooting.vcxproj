@@ -179,7 +179,7 @@
     <ClCompile Include="enemyPat_Qwen208.cpp" />
     <ClCompile Include="enemyPat_MetaAI208.cpp" />
     <ClCompile Include="enemyPat_Zai208.cpp" />
-<!--
+
     <ClCompile Include="enemyPat_DeepSeek207.cpp" />
     <ClCompile Include="enemyPat_ChatGPT207.cpp" />
     <ClCompile Include="enemyPat_Gemini207.cpp" />
@@ -1861,7 +1861,7 @@
     <ClCompile Include="enemyPat_Zai97.cpp" />
     <ClCompile Include="enemyPat_Zai98.cpp" />
     <ClCompile Include="enemyPat_Zai99.cpp" />
--->
+
     <ClCompile Include="enemyPat_sampleForAI.cpp" />
     <ClCompile Include="enemyPat_tmp.cpp" />
     <ClCompile Include="enemyShot.cpp" />

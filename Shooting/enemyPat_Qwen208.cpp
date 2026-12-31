@@ -6,7 +6,7 @@
 #include "imgSoundLoad.h"
 #include <math.h>
 
-double enemy_param_d[16];
+static double enemy_param_d[16];
 
 // ============================================================
 // ポリグラフ用ストレス値（心電図）の更新関数

@@ -152,6 +152,7 @@ static void ShotCharSakura(sEnemyShotSet* pSet)
     // 中句：「逃げ場を塞ぐ」レーザーによる格子形成
     else if (pSet->count >= 120 && pSet->count < 420) {
         if (pSet->count == 120) {
+            if (CheckSoundMem(sound_enemyCharge)) StopSoundMem(sound_enemyCharge);
             PlaySoundMem(sound_enemyCharge, DX_PLAYTYPE_BACK);
         }
         if (pSet->count % 4 == 0) {

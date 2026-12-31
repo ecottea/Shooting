@@ -291,4 +291,6 @@ void EnemyPat_Violate_ChatGPT()
         player.y = 240.0;
         enemy.hp = enemy.maxHp;
     }
+
+    if (count == 1800) { enemy.hp = 0; } // 強制リプレイ作成用
 }

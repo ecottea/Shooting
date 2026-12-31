@@ -21,7 +21,7 @@ extern const int stageDataSize;
 // 各敵パターン関数の宣言（ステージ数分）
 extern void EnemyPat_SampleForAI();
 extern void EnemyPat_Tmp();
-/*
+
 extern void EnemyPat_3Way();
 extern void EnemyPat_Round();
 extern void EnemyPat_Burst();
@@ -1703,7 +1703,7 @@ extern void EnemyPat_WorldsFirst_Claude();
 extern void EnemyPat_WorldsFirst_Qwen();
 extern void EnemyPat_WorldsFirst_MetaAI();
 extern void EnemyPat_WorldsFirst_Zai();
-*/
+
 extern void EnemyPat_YoukaiPolygraph_DeepSeek();
 extern void EnemyPat_YoukaiPolygraph_ChatGPT();
 extern void EnemyPat_YoukaiPolygraph_Gemini();

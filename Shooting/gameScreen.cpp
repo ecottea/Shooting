@@ -218,7 +218,12 @@ static void createLeftSidePanelBG() {
     if (masterpieceMode && g_masterpieceComment) {
         int lineHeight = 16;
         currentY += 180;
-        if (stageData[stageNum].stageId == "Grok67") currentY += 36;
+        if (stageData[stageNum].stageId == "Grok67"
+            || stageData[stageNum].stageId == "Gemini85"
+            || stageData[stageNum].stageId == "ChatGPT95"
+            || stageData[stageNum].stageId == "Grok115"
+            || stageData[stageNum].stageId == "Gemini137"
+            ) currentY += 36;
         DrawString(panelLeft, currentY, "[一言コメント]", GetColor(180, 200, 220));
         currentY += 20;
         const int commentAreaWidth = GAME_AREA_X - 10;
@@ -782,6 +787,7 @@ void drawSidePanel()
         int y = layout.replayY + lineHeight * 2;
 
         if (stageData[stageNum].stageId == "Grok67"
+            || stageData[stageNum].stageId == "ChatGPT95"
             || stageData[stageNum].stageId == "Gemini137"
             || stageData[stageNum].stageId == "Claude160"
             || stageData[stageNum].stageId == "Qwen160"

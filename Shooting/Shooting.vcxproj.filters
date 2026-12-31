@@ -93,7 +93,7 @@
     <ClCompile Include="enemyPat_Zai208.cpp">
       <Filter>ソース ファイル\enemyPat</Filter>
     </ClCompile>
-<!--
+
     <ClCompile Include="enemyPat_DeepSeek207.cpp">
       <Filter>ソース ファイル\enemyPat</Filter>
     </ClCompile>
@@ -5137,7 +5137,7 @@
     <ClCompile Include="enemyPat_handmade15.cpp">
       <Filter>ソース ファイル\enemyPat</Filter>
     </ClCompile>
--->
+
     <ClCompile Include="replay.cpp">
       <Filter>ソース ファイル</Filter>
     </ClCompile>

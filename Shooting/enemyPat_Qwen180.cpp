@@ -5,7 +5,7 @@
 
 #include "gv.h"
 
-double enemy_param_d[2];
+static double enemy_param_d[2];
 
 // ============================================================
 // 弾幕パターン関数群
